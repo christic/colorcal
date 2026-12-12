@@ -30,6 +30,9 @@
 	color: #999;
 	white-space: nowrap;
 }
+.colorcal-version a {
+	color: #1a5fb4;
+}
 .colorcal-credit a {
 	color: #555;
 }

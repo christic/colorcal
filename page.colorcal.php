@@ -35,6 +35,40 @@ if (!function_exists('colorcal_h')) {
 		}
 		return 'rgba(' . hexdec(substr($hex, 0, 2)) . ', ' . hexdec(substr($hex, 2, 2)) . ', ' . hexdec(substr($hex, 4, 2)) . ', 0.22)';
 	}
+	function colorcal_remote_version() {
+		$cache = sys_get_temp_dir() . '/colorcal-remote-version.txt';
+		if (is_readable($cache) && (time() - filemtime($cache) < 43200)) {
+			$cached = trim((string) @file_get_contents($cache));
+			if (preg_match('/^\d+\.\d+\.\d+$/', $cached)) {
+				return $cached;
+			}
+		}
+		$body = '';
+		if (function_exists('curl_init')) {
+			$ch = curl_init('https://raw.githubusercontent.com/christic/colorcal/main/version.txt');
+			curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+			curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
+			curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 2);
+			curl_setopt($ch, CURLOPT_TIMEOUT, 2);
+			curl_setopt($ch, CURLOPT_USERAGENT, 'ColorCalendar');
+			$got = curl_exec($ch);
+			$code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+			curl_close($ch);
+			if (is_string($got) && $code >= 200 && $code < 300) {
+				$body = $got;
+			}
+		}
+		$line = '';
+		if ($body !== '') {
+			$split = preg_split("/\r\n|\n|\r/", $body, 2);
+			$line = trim($split[0]);
+		}
+		if (!preg_match('/^\d+\.\d+\.\d+$/', $line)) {
+			return '';
+		}
+		@file_put_contents($cache, $line);
+		return $line;
+	}
 }
 
 $token = '';
@@ -542,13 +576,18 @@ $dows = array('Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat');
 				$colorcalVersion = (string) $colorcalXml->version;
 			}
 		}
+		$colorcalNewer = '';
+		$colorcalRemote = colorcal_remote_version();
+		if ($colorcalVersion !== '' && $colorcalRemote !== '' && version_compare($colorcalRemote, $colorcalVersion, '>')) {
+			$colorcalNewer = $colorcalRemote;
+		}
 	?>
 	<p class="colorcal-credit">
 		<span>This module is by A+ Communications, <a href="mailto:christic@apluscom.net">christic@apluscom.net</a></span>
 		<?php if ($colorcalVersion !== '') { ?>
-			<span class="colorcal-version">Version <?php echo colorcal_h($colorcalVersion); ?></span>
+			<span class="colorcal-version">Version <?php echo colorcal_h($colorcalVersion); ?><?php if ($colorcalNewer !== '') { ?> · <a href="https://github.com/christic/colorcal">Version <?php echo colorcal_h($colorcalNewer); ?> is ready</a><?php } ?></span>
 		<?php } ?>
 	</p>
 </div>
-<link rel="stylesheet" href="modules/colorcal/assets/css/colorcal.css?v=11">
+<link rel="stylesheet" href="modules/colorcal/assets/css/colorcal.css?v=12">
 <script src="modules/colorcal/assets/js/colorcal.js?v=5"></script>

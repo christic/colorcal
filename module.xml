@@ -2,13 +2,14 @@
 <module>
 	<rawname>colorcal</rawname>
 	<name>Color Calendar</name>
-	<version>1.0.12</version>
+	<version>1.0.13</version>
 	<publisher>A+ Communications</publisher>
 	<license>GPLv3+</license>
 	<licenselink>https://www.gnu.org/licenses/gpl-3.0.txt</licenselink>
 	<category>Applications</category>
 	<description>Each area has its own calendar. Each color sends the call to its own destination, such as an announcement, an IVR, or a ring group.</description>
 	<changelog>
+		*1.0.13* Checks GitHub for a newer version
 		*1.0.12* Version number on the credit line
 		*1.0.11* Calendar at the top, with a month and year jump
 		*1.0.10* Easter Sunday and Good Friday
