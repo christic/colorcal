@@ -534,20 +534,22 @@ $dows = array('Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat');
 			<table class="colorcal-table">
 				<thead>
 					<tr>
-						<th class="colorcal-markcol">Color</th>
+						<th class="colorcal-markcol"></th>
+						<th>Name</th>
 						<th>When</th>
 						<th></th>
 					</tr>
 				</thead>
 				<tbody>
 					<?php foreach ($events as $event) {
-						$chip = $event['title'] !== '' ? $event['title'] : $event['label_name'];
+						$colorName = $event['label_name'];
+						if ($colorName === '' && $event['title'] !== '') {
+							$colorName = $event['title'];
+						}
 					?>
 						<tr>
-							<td>
-								<span class="colorcal-mark" style="background:<?php echo colorcal_h($event['color']); ?>">&nbsp;</span>
-								<?php echo colorcal_h($chip); ?>
-							</td>
+							<td class="colorcal-markcol"><span class="colorcal-mark" style="background:<?php echo colorcal_h($event['color']); ?>">&nbsp;</span></td>
+							<td class="colorcal-dayname"><?php echo colorcal_h($colorName); ?></td>
 							<td><?php echo colorcal_h($mod->whenText($event)); ?></td>
 							<td>
 								<button type="button" class="btn btn-default btn-sm colorcal-edit"<?php echo colorcal_event_attrs($event, $mod); ?>>Edit</button>
@@ -595,5 +597,5 @@ $dows = array('Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat');
 		<?php } ?>
 	</p>
 </div>
-<link rel="stylesheet" href="modules/colorcal/assets/css/colorcal.css?v=16">
+<link rel="stylesheet" href="modules/colorcal/assets/css/colorcal.css?v=17">
 <script src="modules/colorcal/assets/js/colorcal.js?v=5"></script>

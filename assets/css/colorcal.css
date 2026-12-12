@@ -80,6 +80,9 @@
 	width: 64px;
 	text-align: center;
 }
+.colorcal-dayname {
+	white-space: nowrap;
+}
 .colorcal-mark {
 	display: inline-block !important;
 	width: 36px !important;
