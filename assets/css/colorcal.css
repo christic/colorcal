@@ -180,6 +180,9 @@
 .colorcal-actions .btn {
 	margin-right: 6px;
 }
+.colorcal-rename {
+	margin-bottom: 22px;
+}
 .colorcal-monthbar {
 	display: flex;
 	align-items: center;

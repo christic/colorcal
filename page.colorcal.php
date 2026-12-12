@@ -595,5 +595,5 @@ $dows = array('Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat');
 		<?php } ?>
 	</p>
 </div>
-<link rel="stylesheet" href="modules/colorcal/assets/css/colorcal.css?v=15">
+<link rel="stylesheet" href="modules/colorcal/assets/css/colorcal.css?v=16">
 <script src="modules/colorcal/assets/js/colorcal.js?v=5"></script>
