@@ -2,13 +2,14 @@
 <module>
 	<rawname>colorcal</rawname>
 	<name>Color Calendar</name>
-	<version>1.0.15</version>
+	<version>1.0.16</version>
 	<publisher>A+ Communications</publisher>
 	<license>GPLv3+</license>
 	<licenselink>https://www.gnu.org/licenses/gpl-3.0.txt</licenselink>
 	<category>Applications</category>
 	<description>Each area has its own calendar. Each color sends the call to its own destination, such as an announcement, an IVR, or a ring group.</description>
 	<changelog>
+		*1.0.16* Coffee cup opens the A+ Communications page
 		*1.0.15* Coffee cup removed until the PayPal link is ready
 		*1.0.14* Coffee cup link
 		*1.0.13* Checks GitHub for a newer version
