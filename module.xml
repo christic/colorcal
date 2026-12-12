@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<module>
+	<rawname>colorcal</rawname>
+	<name>Color Calendar</name>
+	<version>1.0.12</version>
+	<publisher>A+ Communications</publisher>
+	<license>GPLv3+</license>
+	<licenselink>https://www.gnu.org/licenses/gpl-3.0.txt</licenselink>
+	<category>Applications</category>
+	<description>Each area has its own calendar. Each color sends the call to its own destination, such as an announcement, an IVR, or a ring group.</description>
+	<changelog>
+		*1.0.12* Version number on the credit line
+		*1.0.11* Calendar at the top, with a month and year jump
+		*1.0.10* Easter Sunday and Good Friday
+		*1.0.9* Custom days, such as the 4th Thursday of a month
+		*1.0.8* Destination shows the real name, and Open and Delete stay on the right
+		*1.0.7* Area list shows where the call goes right now
+		*1.0.6* List of areas. Each area has its own calendar and inbound destination
+		*1.0.5* Credit line, blank color name, and the Christmas line is an example
+		*1.0.4* Refresh button reloads the calendar and the right-now line
+		*1.0.3* Bigger color blocks, clearer days, and a Today button
+		*1.0.2* Click a date to add that day in a popup
+		*1.0.1* Keep the color name and destination when you click Add color
+		*1.0.0* First release
+	</changelog>
+	<menuitems>
+		<colorcal>Color Calendar</colorcal>
+	</menuitems>
+	<depends>
+		<version>16.0.0</version>
+	</depends>
+	<supported>
+		<version>16.0</version>
+		<version>17.0</version>
+	</supported>
+</module>

@@ -1,0 +1,554 @@
+<?php
+if (!defined('FREEPBX_IS_AUTH')) {
+	die('No direct script access allowed');
+}
+
+$mod = \FreePBX::Colorcal();
+
+if (!function_exists('colorcal_h')) {
+	function colorcal_h($value) {
+		return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
+	}
+	function colorcal_event_attrs($event, $mod) {
+		$start = substr($event['start_at'], 0, 10);
+		$end = $mod->formEndDate($event);
+		$startTime = empty($event['allday']) ? substr($event['start_at'], 11, 5) : '00:00';
+		$endTime = empty($event['allday']) ? substr($event['end_at'], 11, 5) : '23:59';
+		return ' data-id="' . (int) $event['id'] . '"'
+			. ' data-label="' . (int) $event['label_id'] . '"'
+			. ' data-title="' . colorcal_h($event['title']) . '"'
+			. ' data-start="' . colorcal_h($start) . '"'
+			. ' data-end="' . colorcal_h($end) . '"'
+			. ' data-start-time="' . colorcal_h($startTime) . '"'
+			. ' data-end-time="' . colorcal_h($endTime) . '"'
+			. ' data-allday="' . (!empty($event['allday']) ? '1' : '0') . '"'
+			. ' data-yearly="' . (!empty($event['yearly']) ? '1' : '0') . '"'
+			. ' data-rule="' . colorcal_h(isset($event['rule']) ? $event['rule'] : 'date') . '"'
+			. ' data-nth="' . (int) (isset($event['nth']) ? $event['nth'] : 0) . '"'
+			. ' data-weekday="' . (int) (isset($event['weekday']) ? $event['weekday'] : 0) . '"'
+			. ' data-month="' . (int) substr($event['start_at'], 5, 2) . '"';
+	}
+	function colorcal_tint($hex) {
+		$hex = ltrim((string) $hex, '#');
+		if (strlen($hex) !== 6 || !ctype_xdigit($hex)) {
+			return 'rgba(0, 0, 0, 0.08)';
+		}
+		return 'rgba(' . hexdec(substr($hex, 0, 2)) . ', ' . hexdec(substr($hex, 2, 2)) . ', ' . hexdec(substr($hex, 4, 2)) . ', 0.22)';
+	}
+}
+
+$token = '';
+if (isset($_SESSION['token'])) {
+	$token = (string) $_SESSION['token'];
+}
+$tokenField = $token === '' ? '' : '<input type="hidden" name="token" value="' . colorcal_h($token) . '">';
+
+$month = isset($_GET['month']) ? (string) $_GET['month'] : date('Y-m');
+if (!preg_match('/^\d{4}-\d{2}$/', $month)) {
+	$month = date('Y-m');
+}
+$first = \DateTime::createFromFormat('Y-m-d', $month . '-01');
+if (!$first) {
+	$first = new \DateTime(date('Y-m-01'));
+	$month = $first->format('Y-m');
+}
+$prev = clone $first;
+$prev->modify('-1 month');
+$next = clone $first;
+$next->modify('+1 month');
+
+$errors = array(
+	'name' => 'Type a name for the color.',
+	'dest' => 'Pick a destination.',
+	'dates' => 'The end is before the start.',
+	'label' => 'Add a color before you add a day.',
+	'area' => 'Type a name for the area.',
+);
+$err = isset($_GET['err']) ? (string) $_GET['err'] : '';
+if ($mod->error !== '') {
+	$err = $mod->error;
+}
+$saved = isset($_GET['saved']) ? (string) $_GET['saved'] : '';
+
+$areaId = 0;
+if (!empty($_POST['area'])) {
+	$areaId = (int) $_POST['area'];
+} elseif (!empty($_GET['area'])) {
+	$areaId = (int) $_GET['area'];
+}
+$area = $areaId ? $mod->area($areaId) : null;
+if (!$area) {
+	$areaId = 0;
+}
+
+$editLabel = null;
+if ($area && !empty($_GET['edit_label'])) {
+	$editLabel = $mod->label((int) $_GET['edit_label']);
+	if (!$editLabel || (int) $editLabel['area_id'] !== $areaId) {
+		$editLabel = null;
+	}
+}
+$editEvent = null;
+if ($area && !empty($_GET['edit_event'])) {
+	$editEvent = $mod->event((int) $_GET['edit_event']);
+	if (!$editEvent || (int) $editEvent['area_id'] !== $areaId) {
+		$editEvent = null;
+	}
+}
+
+$labels = $area ? $mod->labels($areaId) : array();
+$events = $area ? $mod->events($areaId) : array();
+$defaultDest = $area ? $area['default_dest'] : '';
+$hit = $area ? $mod->matchNow($areaId) : null;
+$presets = array('#c0392b', '#1e8449', '#1a5276', '#d68910', '#6c3483', '#148f77');
+
+$labelName = $editLabel ? $editLabel['name'] : '';
+$labelColor = $editLabel ? $editLabel['color'] : '#c0392b';
+$labelDest = $editLabel ? $editLabel['dest'] : '';
+$labelId = $editLabel ? (int) $editLabel['id'] : 0;
+
+$eventLabelId = $editEvent ? (int) $editEvent['label_id'] : 0;
+$eventTitle = $editEvent ? $editEvent['title'] : '';
+$eventStart = $editEvent ? substr($editEvent['start_at'], 0, 10) : '';
+$eventEnd = $editEvent ? $mod->formEndDate($editEvent) : '';
+$eventStartTime = $editEvent && empty($editEvent['allday']) ? substr($editEvent['start_at'], 11, 5) : '00:00';
+$eventEndTime = $editEvent && empty($editEvent['allday']) ? substr($editEvent['end_at'], 11, 5) : '23:59';
+$eventAllDay = $editEvent ? !empty($editEvent['allday']) : true;
+$eventYearly = $editEvent ? !empty($editEvent['yearly']) : true;
+$eventRule = $editEvent && isset($editEvent['rule']) ? $editEvent['rule'] : 'date';
+$eventCustom = $eventRule === 'nth' || $eventRule === 'easter' || $eventRule === 'goodfriday';
+$eventKind = ($eventRule === 'easter' || $eventRule === 'goodfriday') ? $eventRule : 'nth';
+$eventNth = $editEvent && isset($editEvent['nth']) ? (int) $editEvent['nth'] : 1;
+$eventWeekday = $editEvent && isset($editEvent['weekday']) ? (int) $editEvent['weekday'] : 0;
+$eventMonth = $eventStart !== '' ? (int) substr($eventStart, 5, 2) : (int) date('n');
+$eventId = $editEvent ? (int) $editEvent['id'] : 0;
+if (!empty($mod->sticky['which']) && $mod->sticky['which'] === 'label' && !$editLabel) {
+	$labelName = $mod->sticky['name'];
+	$labelColor = $mod->sticky['color'];
+	$labelDest = $mod->sticky['dest'];
+}
+if (!empty($mod->sticky['which']) && $mod->sticky['which'] === 'default') {
+	$defaultDest = $mod->sticky['dest'];
+}
+
+$gridStart = clone $first;
+$gridStart->modify('-' . (int) $first->format('w') . ' days');
+$today = date('Y-m-d');
+$dows = array('Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat');
+?>
+<div class="container-fluid colorcal-app">
+<?php if (!$area) {
+	$list = $mod->areas();
+?>
+	<div class="colorcal-head">
+		<h1><?php echo _('Color Calendar'); ?></h1>
+		<a class="btn btn-default" href="config.php?display=colorcal">Refresh</a>
+	</div>
+	<p class="colorcal-lead">Each area has its own calendar. Open one to edit it, or add an area. On the inbound route, pick that area under Color Calendar.</p>
+	<?php if ($saved !== '') { ?>
+		<div class="colorcal-banner colorcal-banner-ok">Saved. Click Apply Config so the phones use it.</div>
+	<?php } ?>
+	<?php if (isset($errors[$err])) { ?>
+		<div class="colorcal-banner colorcal-banner-bad"><?php echo colorcal_h($errors[$err]); ?></div>
+	<?php } ?>
+	<div class="colorcal-card">
+		<h2>Areas</h2>
+		<?php if (!$list) { ?>
+			<p>No areas yet. Add one below.</p>
+		<?php } else { ?>
+			<table class="colorcal-table colorcal-areas">
+				<thead>
+					<tr>
+						<th>Area</th>
+						<th>Right now</th>
+						<th class="colorcal-destcol">Destination</th>
+						<th class="colorcal-go"></th>
+					</tr>
+				</thead>
+				<tbody>
+					<?php foreach ($list as $row) {
+						$now = $mod->matchNow((int) $row['id']);
+						$liveDest = ($now && !empty($now['dest'])) ? $now['dest'] : $row['default_dest'];
+						$destLabel = $mod->destName($liveDest);
+					?>
+						<tr>
+							<td><?php echo colorcal_h($row['name']); ?></td>
+							<td>
+								<?php if ($now) { ?>
+									<span class="colorcal-mark" style="background:<?php echo colorcal_h($now['color']); ?>">&nbsp;</span>
+									<?php echo colorcal_h($now['label_name']); ?>
+								<?php } else { ?>
+									No color
+								<?php } ?>
+							</td>
+							<td class="colorcal-destcol"><?php echo $destLabel !== '' ? colorcal_h($destLabel) : ($liveDest !== '' ? 'Not found' : 'Not set'); ?></td>
+							<td class="colorcal-go">
+								<a class="btn btn-default btn-sm" href="config.php?display=colorcal&amp;area=<?php echo (int) $row['id']; ?>">Open</a>
+								<form method="post" action="config.php?display=colorcal" class="colorcal-inline">
+									<?php echo $tokenField; ?>
+									<input type="hidden" name="display" value="colorcal">
+									<input type="hidden" name="action" value="delete-area">
+									<input type="hidden" name="area" value="<?php echo (int) $row['id']; ?>">
+									<button type="submit" class="btn btn-default btn-sm" onclick="return confirm('Delete this area and its colors and days?');">Delete</button>
+								</form>
+							</td>
+						</tr>
+					<?php } ?>
+				</tbody>
+			</table>
+		<?php } ?>
+		<form method="post" action="config.php?display=colorcal" class="colorcal-form">
+			<?php echo $tokenField; ?>
+			<input type="hidden" name="display" value="colorcal">
+			<input type="hidden" name="action" value="add-area">
+			<label for="area-name">New area</label>
+			<input class="form-control" id="area-name" name="name" type="text" maxlength="40" value="">
+			<div class="colorcal-actions">
+				<button type="submit" class="btn btn-primary">Add area</button>
+			</div>
+		</form>
+	</div>
+<?php } else { ?>
+	<div class="colorcal-head">
+		<h1><?php echo colorcal_h($area['name']); ?></h1>
+		<a class="btn btn-default" href="config.php?display=colorcal&amp;area=<?php echo (int) $areaId; ?>&amp;month=<?php echo colorcal_h($month); ?>">Refresh</a>
+	</div>
+	<p class="colorcal-lead">Each color has one destination. For example, add Christmas in red and New Year in green, then put those colors on the days. Point the inbound route at this area. A day with no color uses the normal hours.</p>
+	<p><a href="config.php?display=colorcal">All areas</a></p>
+
+	<?php if ($saved !== '') { ?>
+		<div class="colorcal-banner colorcal-banner-ok"><?php echo $saved === '1' ? 'Saved. Click Apply Config so the phones use it.' : colorcal_h($saved) . ' was added. Click another day to add the next one. Click Apply Config when you are done.'; ?></div>
+	<?php } ?>
+	<?php if (isset($errors[$err])) { ?>
+		<div class="colorcal-banner colorcal-banner-bad"><?php echo colorcal_h($errors[$err]); ?></div>
+	<?php } ?>
+
+	<div class="colorcal-now">
+		<?php if ($hit) { ?>
+			<span class="colorcal-mark" style="background:<?php echo colorcal_h($hit['color']); ?>">&nbsp;</span>
+			<span>A call right now goes to <strong><?php echo colorcal_h($hit['label_name']); ?></strong>, <?php echo colorcal_h($mod->describeDest($hit['dest'])); ?>.</span>
+		<?php } else { ?>
+			<span class="colorcal-mark" style="background:#cccccc">&nbsp;</span>
+			<span>A call right now matches no color<?php echo $defaultDest !== '' ? ', so it goes to ' . colorcal_h($mod->describeDest($defaultDest)) : ''; ?>.</span>
+		<?php } ?>
+	</div>
+
+	<div class="colorcal-card">
+		<div class="colorcal-monthbar" id="colorcal-monthbar" data-area="<?php echo (int) $areaId; ?>">
+			<a class="btn btn-default" href="config.php?display=colorcal&amp;area=<?php echo (int) $areaId; ?>&amp;month=<?php echo colorcal_h($prev->format('Y-m')); ?>">&larr;</a>
+			<div class="colorcal-monthmid">
+				<select class="form-control" id="colorcal-jump-month">
+					<?php
+					$jumpMonth = (int) $first->format('n');
+					for ($m = 1; $m <= 12; $m++) {
+						$stamp = mktime(0, 0, 0, $m, 1, 2026);
+					?>
+						<option value="<?php echo sprintf('%02d', $m); ?>"<?php echo $m === $jumpMonth ? ' selected="selected"' : ''; ?>><?php echo colorcal_h(date('F', $stamp)); ?></option>
+					<?php } ?>
+				</select>
+				<select class="form-control" id="colorcal-jump-year">
+					<?php
+					$viewYear = (int) $first->format('Y');
+					$yearFrom = min((int) date('Y') - 1, $viewYear);
+					$yearTo = max((int) date('Y') + 6, $viewYear);
+					for ($y = $yearFrom; $y <= $yearTo; $y++) {
+					?>
+						<option value="<?php echo (int) $y; ?>"<?php echo $y === $viewYear ? ' selected="selected"' : ''; ?>><?php echo (int) $y; ?></option>
+					<?php } ?>
+				</select>
+				<a class="btn btn-default" href="config.php?display=colorcal&amp;area=<?php echo (int) $areaId; ?>&amp;month=<?php echo colorcal_h(date('Y-m')); ?>">Today</a>
+			</div>
+			<a class="btn btn-default" href="config.php?display=colorcal&amp;area=<?php echo (int) $areaId; ?>&amp;month=<?php echo colorcal_h($next->format('Y-m')); ?>">&rarr;</a>
+		</div>
+		<div class="colorcal-grid">
+			<?php foreach ($dows as $dow) { ?>
+				<div class="colorcal-dow"><?php echo colorcal_h($dow); ?></div>
+			<?php } ?>
+			<?php for ($i = 0; $i < 42; $i++) {
+				$day = clone $gridStart;
+				$day->modify('+' . $i . ' days');
+				$iso = $day->format('Y-m-d');
+				$dayEvents = array();
+				foreach ($events as $event) {
+					if ($mod->coversDay($event, $iso)) {
+						$dayEvents[] = $event;
+					}
+				}
+				$classes = 'colorcal-day';
+				if ($day->format('Y-m') !== $month) {
+					$classes .= ' colorcal-day-out';
+				}
+				if ($iso === $today) {
+					$classes .= ' colorcal-day-today';
+				}
+				if ($dayEvents) {
+					$classes .= ' colorcal-day-marked';
+				}
+				$mark = $dayEvents ? ' style="--colorcal-mark:' . colorcal_h(colorcal_tint($dayEvents[0]['color'])) . ';--colorcal-edge:' . colorcal_h($dayEvents[0]['color']) . '"' : '';
+			?>
+				<div class="<?php echo colorcal_h($classes); ?>" data-date="<?php echo colorcal_h($iso); ?>"<?php echo $mark; ?>>
+					<div class="colorcal-daynum"><?php echo (int) $day->format('j'); ?></div>
+					<?php foreach ($dayEvents as $event) {
+						$chip = $event['title'] !== '' ? $event['title'] : $event['label_name'];
+						$fg = $mod->textOn($event['color']);
+					?>
+						<button type="button" class="colorcal-chip colorcal-edit" style="background:<?php echo colorcal_h($event['color']); ?>;color:<?php echo colorcal_h($fg); ?>"<?php echo colorcal_event_attrs($event, $mod); ?>><?php echo colorcal_h($chip); ?></button>
+					<?php } ?>
+				</div>
+			<?php } ?>
+		</div>
+		<p class="colorcal-note">Click a date to add it. Click a color bar to change it.</p>
+	</div>
+
+
+	<div class="colorcal-card">
+		<h2>When no color matches</h2>
+		<form method="post" action="config.php?display=colorcal" class="colorcal-form">
+			<?php echo $tokenField; ?>
+			<input type="hidden" name="display" value="colorcal">
+									<input type="hidden" name="area" value="<?php echo (int) $areaId; ?>">
+			<input type="hidden" name="action" value="save-default">
+			<input type="hidden" name="month" value="<?php echo colorcal_h($month); ?>">
+			<div class="colorcal-dest">
+				<?php echo drawselects($defaultDest, 0, false, false, '', true); ?>
+			</div>
+			<div class="colorcal-actions">
+				<button type="submit" class="btn btn-primary">Save</button>
+			</div>
+			<p class="colorcal-note">Use the time condition you already use for open and closed hours.</p>
+		</form>
+	</div>
+
+	<div class="colorcal-card">
+		<h2>Colors</h2>
+		<?php if ($labels) { ?>
+			<table class="colorcal-table">
+				<thead>
+					<tr>
+						<th class="colorcal-markcol">Color</th>
+						<th>Name</th>
+						<th>Destination</th>
+						<th></th>
+					</tr>
+				</thead>
+				<tbody>
+					<?php foreach ($labels as $label) { ?>
+						<tr>
+							<td class="colorcal-markcol"><span class="colorcal-mark" style="background:<?php echo colorcal_h($label['color']); ?>">&nbsp;</span></td>
+							<td><?php echo colorcal_h($label['name']); ?></td>
+							<td><?php echo colorcal_h($mod->describeDest($label['dest'])); ?></td>
+							<td>
+								<a class="btn btn-default btn-sm" href="config.php?display=colorcal&amp;area=<?php echo (int) $areaId; ?>&amp;month=<?php echo colorcal_h($month); ?>&amp;edit_label=<?php echo (int) $label['id']; ?>">Edit</a>
+								<form method="post" action="config.php?display=colorcal" class="colorcal-inline">
+									<?php echo $tokenField; ?>
+									<input type="hidden" name="display" value="colorcal">
+									<input type="hidden" name="area" value="<?php echo (int) $areaId; ?>">
+									<input type="hidden" name="action" value="delete-label">
+									<input type="hidden" name="month" value="<?php echo colorcal_h($month); ?>">
+									<input type="hidden" name="id" value="<?php echo (int) $label['id']; ?>">
+									<button type="submit" class="btn btn-default btn-sm" onclick="return confirm('Delete this color and the days that use it?');">Delete</button>
+								</form>
+							</td>
+						</tr>
+					<?php } ?>
+				</tbody>
+			</table>
+		<?php } else { ?>
+			<p>No colors yet. Add one below.</p>
+		<?php } ?>
+
+		<form method="post" action="config.php?display=colorcal" class="colorcal-form">
+			<?php echo $tokenField; ?>
+			<input type="hidden" name="display" value="colorcal">
+									<input type="hidden" name="area" value="<?php echo (int) $areaId; ?>">
+			<input type="hidden" name="action" value="save-label">
+			<input type="hidden" name="month" value="<?php echo colorcal_h($month); ?>">
+			<input type="hidden" name="id" value="<?php echo (int) $labelId; ?>">
+			<label for="label-name"><?php echo $labelId ? 'Edit color' : 'New color'; ?></label>
+			<input class="form-control" id="label-name" name="name" type="text" maxlength="40" value="<?php echo colorcal_h($labelName); ?>">
+			<label for="label-color">Color</label>
+			<div class="colorcal-colors">
+				<input id="label-color" name="color" type="color" value="<?php echo colorcal_h($labelColor); ?>">
+				<?php foreach ($presets as $preset) { ?>
+					<button type="button" class="colorcal-swatch" data-color="<?php echo colorcal_h($preset); ?>" style="background:<?php echo colorcal_h($preset); ?>"></button>
+				<?php } ?>
+			</div>
+			<label>Destination</label>
+			<div class="colorcal-dest">
+				<?php echo drawselects($labelDest, 1, false, false, '', true); ?>
+			</div>
+			<div class="colorcal-actions">
+				<button type="submit" class="btn btn-primary"><?php echo $labelId ? 'Save color' : 'Add color'; ?></button>
+				<?php if ($labelId) { ?>
+					<a class="btn btn-default" href="config.php?display=colorcal&amp;area=<?php echo (int) $areaId; ?>&amp;month=<?php echo colorcal_h($month); ?>">Cancel</a>
+				<?php } ?>
+			</div>
+		</form>
+	</div>
+
+	<form method="post" action="config.php?display=colorcal" class="colorcal-form colorcal-rename">
+		<?php echo $tokenField; ?>
+		<input type="hidden" name="display" value="colorcal">
+		<input type="hidden" name="action" value="rename-area">
+		<input type="hidden" name="area" value="<?php echo (int) $areaId; ?>">
+		<input type="hidden" name="month" value="<?php echo colorcal_h($month); ?>">
+		<label for="rename-area">Area name</label>
+		<input class="form-control" id="rename-area" name="name" type="text" maxlength="40" value="<?php echo colorcal_h($area['name']); ?>">
+		<div class="colorcal-actions">
+			<button type="submit" class="btn btn-default">Save name</button>
+		</div>
+	</form>
+
+	<div class="colorcal-pop<?php echo $eventId ? ' is-open' : ''; ?>" id="colorcal-pop">
+		<div class="colorcal-pop-box" role="dialog" aria-labelledby="colorcal-pop-title">
+			<div class="colorcal-pop-head">
+				<h2 id="colorcal-pop-title"><?php echo $eventId ? 'Edit a day' : 'Add a day'; ?></h2>
+				<button type="button" class="colorcal-pop-x" id="colorcal-pop-close" aria-label="Close">&times;</button>
+			</div>
+			<p class="colorcal-pop-date" id="colorcal-pop-date"><?php echo $eventStart !== '' ? colorcal_h(date('F j, Y', strtotime($eventStart))) : ''; ?></p>
+			<?php if (!$labels) { ?>
+				<p>Add a color first.</p>
+				<div class="colorcal-actions">
+					<button type="button" class="btn btn-default" id="colorcal-pop-cancel">Close</button>
+				</div>
+			<?php } else { ?>
+				<form method="post" action="config.php?display=colorcal" class="colorcal-form" id="colorcal-event-form">
+					<?php echo $tokenField; ?>
+					<input type="hidden" name="display" value="colorcal">
+									<input type="hidden" name="area" value="<?php echo (int) $areaId; ?>">
+					<input type="hidden" name="action" value="save-event">
+					<input type="hidden" name="month" value="<?php echo colorcal_h($month); ?>">
+					<input type="hidden" name="id" id="event-id" value="<?php echo (int) $eventId; ?>">
+					<label for="event-label">Color</label>
+					<select class="form-control" id="event-label" name="label_id">
+						<?php foreach ($labels as $label) { ?>
+							<option value="<?php echo (int) $label['id']; ?>"<?php echo (int) $label['id'] === $eventLabelId ? ' selected="selected"' : ''; ?>><?php echo colorcal_h($label['name']); ?></option>
+						<?php } ?>
+					</select>
+					<label for="event-title">Name on the calendar</label>
+					<input class="form-control" id="event-title" name="title" type="text" maxlength="40" value="<?php echo colorcal_h($eventTitle); ?>" placeholder="Leave blank to use the color name">
+					<label class="colorcal-check"><input id="event-custom" name="custom" type="checkbox" value="1"<?php echo $eventCustom ? ' checked="checked"' : ''; ?>> Custom</label>
+					<div id="colorcal-custom"<?php echo $eventCustom ? '' : ' hidden="hidden"'; ?>>
+						<select class="form-control" id="event-kind" name="custom_kind">
+							<option value="nth"<?php echo $eventKind === 'nth' ? ' selected="selected"' : ''; ?>>Weekday in a month</option>
+							<option value="easter"<?php echo $eventKind === 'easter' ? ' selected="selected"' : ''; ?>>Easter Sunday</option>
+							<option value="goodfriday"<?php echo $eventKind === 'goodfriday' ? ' selected="selected"' : ''; ?>>Good Friday</option>
+						</select>
+						<div class="colorcal-custom-row" id="colorcal-nth-row"<?php echo $eventKind === 'nth' ? '' : ' hidden="hidden"'; ?>>
+							<select class="form-control" id="event-nth" name="nth">
+								<?php foreach (array(1 => '1st', 2 => '2nd', 3 => '3rd', 4 => '4th', 5 => '5th', -1 => 'Last') as $nthValue => $nthLabel) { ?>
+									<option value="<?php echo (int) $nthValue; ?>"<?php echo (int) $nthValue === $eventNth ? ' selected="selected"' : ''; ?>><?php echo colorcal_h($nthLabel); ?></option>
+								<?php } ?>
+							</select>
+							<select class="form-control" id="event-weekday" name="weekday">
+								<?php foreach (array('Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday') as $weekdayValue => $weekdayLabel) { ?>
+									<option value="<?php echo (int) $weekdayValue; ?>"<?php echo (int) $weekdayValue === $eventWeekday ? ' selected="selected"' : ''; ?>><?php echo colorcal_h($weekdayLabel); ?></option>
+								<?php } ?>
+							</select>
+							<span>of</span>
+							<select class="form-control" id="event-month" name="rule_month">
+								<?php foreach (array(1 => 'January', 2 => 'February', 3 => 'March', 4 => 'April', 5 => 'May', 6 => 'June', 7 => 'July', 8 => 'August', 9 => 'September', 10 => 'October', 11 => 'November', 12 => 'December') as $monthValue => $monthLabel) { ?>
+									<option value="<?php echo (int) $monthValue; ?>"<?php echo (int) $monthValue === $eventMonth ? ' selected="selected"' : ''; ?>><?php echo colorcal_h($monthLabel); ?></option>
+								<?php } ?>
+							</select>
+						</div>
+					</div>
+					<div id="colorcal-start">
+						<label for="event-start" id="event-start-label"><?php echo $eventCustom ? 'Year' : 'Starts'; ?></label>
+						<input class="form-control" id="event-start" name="start_date" type="date" value="<?php echo colorcal_h($eventStart); ?>" required="required">
+					</div>
+					<div id="colorcal-end"<?php echo $eventCustom ? ' hidden="hidden"' : ''; ?>>
+						<label for="event-end">Through</label>
+						<input class="form-control" id="event-end" name="end_date" type="date" value="<?php echo colorcal_h($eventEnd); ?>"<?php echo $eventCustom ? '' : ' required="required"'; ?>>
+					</div>
+					<div id="colorcal-times"<?php echo $eventAllDay ? ' hidden="hidden"' : ''; ?>>
+						<label for="event-start-time">Start time</label>
+						<input class="form-control" id="event-start-time" name="start_time" type="time" value="<?php echo colorcal_h($eventStartTime); ?>">
+						<label for="event-end-time">End time</label>
+						<input class="form-control" id="event-end-time" name="end_time" type="time" value="<?php echo colorcal_h($eventEndTime); ?>">
+					</div>
+					<label class="colorcal-check"><input id="event-allday" name="allday" type="checkbox" value="1"<?php echo $eventAllDay ? ' checked="checked"' : ''; ?>> All day</label>
+					<label class="colorcal-check"><input id="event-yearly" name="yearly" type="checkbox" value="1"<?php echo $eventYearly ? ' checked="checked"' : ''; ?>> Every year</label>
+					<div class="colorcal-actions">
+						<button type="submit" class="btn btn-primary" id="colorcal-save"><?php echo $eventId ? 'Save day' : 'Add day'; ?></button>
+						<button type="button" class="btn btn-default" id="colorcal-pop-cancel">Cancel</button>
+					</div>
+					<p class="colorcal-note">For Thanksgiving, check Custom and choose the 4th Thursday of November. Easter Sunday and Good Friday are in that same list. Leave Every year checked.</p>
+				</form>
+				<form method="post" action="config.php?display=colorcal" id="colorcal-delete-form"<?php echo $eventId ? '' : ' hidden="hidden"'; ?>>
+					<?php echo $tokenField; ?>
+					<input type="hidden" name="display" value="colorcal">
+									<input type="hidden" name="area" value="<?php echo (int) $areaId; ?>">
+					<input type="hidden" name="action" value="delete-event">
+					<input type="hidden" name="month" value="<?php echo colorcal_h($month); ?>">
+					<input type="hidden" name="id" id="event-delete-id" value="<?php echo (int) $eventId; ?>">
+					<button type="submit" class="btn btn-default" onclick="return confirm('Remove this from the calendar?');">Delete</button>
+				</form>
+			<?php } ?>
+		</div>
+	</div>
+
+	<?php if ($events) { ?>
+		<div class="colorcal-card">
+			<h2>All days</h2>
+			<table class="colorcal-table">
+				<thead>
+					<tr>
+						<th class="colorcal-markcol">Color</th>
+						<th>When</th>
+						<th></th>
+					</tr>
+				</thead>
+				<tbody>
+					<?php foreach ($events as $event) {
+						$chip = $event['title'] !== '' ? $event['title'] : $event['label_name'];
+					?>
+						<tr>
+							<td>
+								<span class="colorcal-mark" style="background:<?php echo colorcal_h($event['color']); ?>">&nbsp;</span>
+								<?php echo colorcal_h($chip); ?>
+							</td>
+							<td><?php echo colorcal_h($mod->whenText($event)); ?></td>
+							<td>
+								<button type="button" class="btn btn-default btn-sm colorcal-edit"<?php echo colorcal_event_attrs($event, $mod); ?>>Edit</button>
+								<form method="post" action="config.php?display=colorcal" class="colorcal-inline">
+									<?php echo $tokenField; ?>
+									<input type="hidden" name="display" value="colorcal">
+									<input type="hidden" name="area" value="<?php echo (int) $areaId; ?>">
+									<input type="hidden" name="action" value="delete-event">
+									<input type="hidden" name="month" value="<?php echo colorcal_h($month); ?>">
+									<input type="hidden" name="id" value="<?php echo (int) $event['id']; ?>">
+									<button type="submit" class="btn btn-default btn-sm" onclick="return confirm('Remove this from the calendar?');">Delete</button>
+								</form>
+							</td>
+						</tr>
+					<?php } ?>
+				</tbody>
+			</table>
+		</div>
+	<?php } ?>
+<?php } ?>
+	<?php
+		$colorcalVersion = '';
+		if (function_exists('module_getinfo')) {
+			$colorcalInfo = module_getinfo('colorcal');
+			if (isset($colorcalInfo['colorcal']['version'])) {
+				$colorcalVersion = $colorcalInfo['colorcal']['version'];
+			}
+		}
+		if ($colorcalVersion === '' && is_readable(__DIR__ . '/module.xml')) {
+			$colorcalXml = @simplexml_load_file(__DIR__ . '/module.xml');
+			if ($colorcalXml && isset($colorcalXml->version)) {
+				$colorcalVersion = (string) $colorcalXml->version;
+			}
+		}
+	?>
+	<p class="colorcal-credit">
+		<span>This module is by A+ Communications, <a href="mailto:christic@apluscom.net">christic@apluscom.net</a></span>
+		<?php if ($colorcalVersion !== '') { ?>
+			<span class="colorcal-version">Version <?php echo colorcal_h($colorcalVersion); ?></span>
+		<?php } ?>
+	</p>
+</div>
+<link rel="stylesheet" href="modules/colorcal/assets/css/colorcal.css?v=11">
+<script src="modules/colorcal/assets/js/colorcal.js?v=5"></script>
