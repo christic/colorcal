@@ -176,7 +176,10 @@ $dows = array('Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat');
 ?>
 	<div class="colorcal-head">
 		<h1><?php echo _('Color Calendar'); ?></h1>
-		<a class="btn btn-default" href="config.php?display=colorcal">Refresh</a>
+		<div class="colorcal-head-tools">
+			<a class="colorcal-coffee" href="https://buymeacoffee.com/adamvolchko" target="_blank" rel="noopener noreferrer" title="Buy Adam Volchko a coffee" aria-label="Buy Adam Volchko a coffee"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h12v6a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4V8z"/><path d="M16 9h2.2A2.8 2.8 0 0 1 21 11.8 2.8 2.8 0 0 1 18.2 14.6H16"/><path d="M7 4.5c.4.7.4 1.3 0 2M10 4.5c.4.7.4 1.3 0 2M13 4.5c.4.7.4 1.3 0 2"/></svg></a>
+			<a class="btn btn-default" href="config.php?display=colorcal">Refresh</a>
+		</div>
 	</div>
 	<p class="colorcal-lead">Each area has its own calendar. Open one to edit it, or add an area. On the inbound route, pick that area under Color Calendar.</p>
 	<?php if ($saved !== '') { ?>
@@ -245,7 +248,10 @@ $dows = array('Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat');
 <?php } else { ?>
 	<div class="colorcal-head">
 		<h1><?php echo colorcal_h($area['name']); ?></h1>
-		<a class="btn btn-default" href="config.php?display=colorcal&amp;area=<?php echo (int) $areaId; ?>&amp;month=<?php echo colorcal_h($month); ?>">Refresh</a>
+		<div class="colorcal-head-tools">
+			<a class="colorcal-coffee" href="https://buymeacoffee.com/adamvolchko" target="_blank" rel="noopener noreferrer" title="Buy Adam Volchko a coffee" aria-label="Buy Adam Volchko a coffee"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h12v6a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4V8z"/><path d="M16 9h2.2A2.8 2.8 0 0 1 21 11.8 2.8 2.8 0 0 1 18.2 14.6H16"/><path d="M7 4.5c.4.7.4 1.3 0 2M10 4.5c.4.7.4 1.3 0 2M13 4.5c.4.7.4 1.3 0 2"/></svg></a>
+			<a class="btn btn-default" href="config.php?display=colorcal&amp;area=<?php echo (int) $areaId; ?>&amp;month=<?php echo colorcal_h($month); ?>">Refresh</a>
+		</div>
 	</div>
 	<p class="colorcal-lead">Each color has one destination. For example, add Christmas in red and New Year in green, then put those colors on the days. Point the inbound route at this area. A day with no color uses the normal hours.</p>
 	<p><a href="config.php?display=colorcal">All areas</a></p>
@@ -589,5 +595,5 @@ $dows = array('Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat');
 		<?php } ?>
 	</p>
 </div>
-<link rel="stylesheet" href="modules/colorcal/assets/css/colorcal.css?v=12">
+<link rel="stylesheet" href="modules/colorcal/assets/css/colorcal.css?v=13">
 <script src="modules/colorcal/assets/js/colorcal.js?v=5"></script>
