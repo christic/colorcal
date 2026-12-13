@@ -486,12 +486,17 @@ class Colorcal implements \BMO {
 		if ($dest !== true && !is_array($dest)) {
 			$dest = array($dest);
 		}
+		$names = array();
+		foreach ($this->areas() as $area) {
+			$names[(int) $area['id']] = $area['name'];
+		}
 		$uses = array();
 		foreach ($this->labels() as $label) {
 			if ($dest === true || in_array($label['dest'], $dest, true)) {
+				$areaName = isset($names[(int) $label['area_id']]) ? $names[(int) $label['area_id']] : '';
 				$uses[] = array(
 					'dest' => $label['dest'],
-					'description' => _('Color Calendar') . ': ' . $label['name'],
+					'description' => _('Color Calendar') . ': ' . $areaName . ' (' . $label['name'] . ')',
 					'edit_url' => 'config.php?display=colorcal&area=' . (int) $label['area_id'],
 				);
 			}
@@ -500,7 +505,7 @@ class Colorcal implements \BMO {
 			if ($area['default_dest'] !== '' && ($dest === true || in_array($area['default_dest'], $dest, true))) {
 				$uses[] = array(
 					'dest' => $area['default_dest'],
-					'description' => $area['name'] . ': ' . _('no color matches'),
+					'description' => _('Color Calendar') . ': ' . $area['name'] . ' (' . _('no color matches') . ')',
 					'edit_url' => 'config.php?display=colorcal&area=' . (int) $area['id'],
 				);
 			}
