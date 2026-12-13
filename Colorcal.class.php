@@ -114,6 +114,7 @@ class Colorcal implements \BMO {
 		$dest = isset($backup['default_dest']) ? $backup['default_dest'] : '';
 		$this->setSetting('default_dest', $this->cleanDest($dest) ? $dest : '');
 		$this->migrateAreas();
+		$this->markReload();
 	}
 
 	public function doConfigPageInit($page) {
@@ -281,9 +282,12 @@ class Colorcal implements \BMO {
 	}
 
 	public function matchNow($areaId = 0) {
-		$now = new \DateTime();
+		return $this->matchAt(new \DateTime(), $areaId);
+	}
+
+	public function matchAt(\DateTime $when, $areaId = 0) {
 		foreach ($this->eventsForDialplan($areaId) as $event) {
-			if ($this->coversMoment($now, $event)) {
+			if ($this->coversMoment($when, $event)) {
 				return $event;
 			}
 		}
@@ -479,9 +483,12 @@ class Colorcal implements \BMO {
 	}
 
 	public function checkDestinations($dest = true) {
+		if ($dest !== true && !is_array($dest)) {
+			$dest = array($dest);
+		}
 		$uses = array();
 		foreach ($this->labels() as $label) {
-			if ($dest === true || $label['dest'] === $dest) {
+			if ($dest === true || in_array($label['dest'], $dest, true)) {
 				$uses[] = array(
 					'dest' => $label['dest'],
 					'description' => _('Color Calendar') . ': ' . $label['name'],
@@ -490,7 +497,7 @@ class Colorcal implements \BMO {
 			}
 		}
 		foreach ($this->areas() as $area) {
-			if ($area['default_dest'] !== '' && ($dest === true || $area['default_dest'] === $dest)) {
+			if ($area['default_dest'] !== '' && ($dest === true || in_array($area['default_dest'], $dest, true))) {
 				$uses[] = array(
 					'dest' => $area['default_dest'],
 					'description' => $area['name'] . ': ' . _('no color matches'),

@@ -37,9 +37,13 @@ if (!function_exists('colorcal_h')) {
 	}
 	function colorcal_remote_version() {
 		$cache = sys_get_temp_dir() . '/colorcal-remote-version.txt';
-		if (is_readable($cache) && (time() - filemtime($cache) < 43200)) {
+		if (is_readable($cache)) {
+			$age = time() - filemtime($cache);
 			$cached = trim((string) @file_get_contents($cache));
-			if (preg_match('/^\d+\.\d+\.\d+$/', $cached)) {
+			if ($cached === 'none' && $age < 3600) {
+				return '';
+			}
+			if (preg_match('/^\d+\.\d+\.\d+$/', $cached) && $age < 43200) {
 				return $cached;
 			}
 		}
@@ -64,6 +68,7 @@ if (!function_exists('colorcal_h')) {
 			$line = trim($split[0]);
 		}
 		if (!preg_match('/^\d+\.\d+\.\d+$/', $line)) {
+			@file_put_contents($cache, "none\n");
 			return '';
 		}
 		@file_put_contents($cache, $line);
