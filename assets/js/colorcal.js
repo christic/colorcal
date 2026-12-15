@@ -138,7 +138,134 @@
 		}
 	}
 
-	function openAdd(date) {
+	function showDayMsg(text) {
+		var msg = document.getElementById('colorcal-daymsg');
+		if (!msg) {
+			return;
+		}
+		msg.textContent = text;
+		msg.hidden = false;
+	}
+
+	function hideDayMsg() {
+		var msg = document.getElementById('colorcal-daymsg');
+		if (msg) {
+			msg.hidden = true;
+		}
+	}
+
+	function clockMinutes(value) {
+		var parts = (value || '00:00').split(':');
+		return (parseInt(parts[0], 10) || 0) * 60 + (parseInt(parts[1], 10) || 0);
+	}
+
+	function fromMinutes(mins) {
+		var h = Math.floor(mins / 60);
+		var m = mins % 60;
+		return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m;
+	}
+
+	function prettyClock(value) {
+		var parts = (value || '00:00').split(':');
+		var h = parseInt(parts[0], 10) || 0;
+		var ap = h >= 12 ? 'PM' : 'AM';
+		var h12 = h % 12;
+		if (h12 === 0) {
+			h12 = 12;
+		}
+		return h12 + ':' + parts[1] + ' ' + ap;
+	}
+
+	function rangesOnDay(chip, date) {
+		var start = chip.getAttribute('data-start') || '';
+		var end = chip.getAttribute('data-end') || '';
+		if (date < start || date > end) {
+			return [];
+		}
+		if (chip.getAttribute('data-allday') === '1') {
+			return [[0, 1440]];
+		}
+		var from = date === start ? clockMinutes(chip.getAttribute('data-start-time')) : 0;
+		var to = date === end ? clockMinutes(chip.getAttribute('data-end-time')) : 1440;
+		if (to <= from) {
+			return [[0, 1440]];
+		}
+		return [[from, to]];
+	}
+
+	function freeSlot(ranges) {
+		var used = ranges.slice().sort(function (a, b) {
+			return a[0] - b[0];
+		});
+		var merged = [];
+		var i;
+		for (i = 0; i < used.length; i++) {
+			if (!merged.length || used[i][0] > merged[merged.length - 1][1]) {
+				merged.push([used[i][0], used[i][1]]);
+			} else if (used[i][1] > merged[merged.length - 1][1]) {
+				merged[merged.length - 1][1] = used[i][1];
+			}
+		}
+		var gaps = [];
+		var cursor = 0;
+		for (i = 0; i < merged.length; i++) {
+			if (merged[i][0] > cursor) {
+				gaps.push([cursor, merged[i][0]]);
+			}
+			if (merged[i][1] > cursor) {
+				cursor = merged[i][1];
+			}
+		}
+		if (cursor < 1440) {
+			gaps.push([cursor, 1440]);
+		}
+		var pick = null;
+		for (i = 0; i < gaps.length; i++) {
+			var startMin = gaps[i][0];
+			var endMin = gaps[i][1] >= 1440 ? 1439 : gaps[i][1];
+			if (endMin <= startMin) {
+				continue;
+			}
+			if (startMin > 0) {
+				return [startMin, endMin];
+			}
+			if (!pick) {
+				pick = [startMin, endMin];
+			}
+		}
+		return pick;
+	}
+
+	function openAdd(date, dayEl) {
+		var chips = dayEl ? dayEl.querySelectorAll('.colorcal-chip') : [];
+		if (chips.length >= 2) {
+			showDayMsg('A day can only have two colors.');
+			return;
+		}
+		var ranges = [];
+		var c;
+		for (c = 0; c < chips.length; c++) {
+			var part = rangesOnDay(chips[c], date);
+			var p;
+			for (p = 0; p < part.length; p++) {
+				ranges.push(part[p]);
+			}
+		}
+		var slot = null;
+		var usedText = '';
+		if (chips.length === 1) {
+			if (ranges.length && ranges[0][0] === 0 && ranges[0][1] >= 1440) {
+				usedText = 'All day';
+			} else if (ranges.length) {
+				usedText = prettyClock(fromMinutes(ranges[0][0])) + ' – ' + prettyClock(fromMinutes(ranges[0][1] >= 1440 ? 1439 : ranges[0][1]));
+			}
+			slot = freeSlot(ranges);
+			if (!slot) {
+				showDayMsg('That day is already covered. Change the first color before adding another.');
+				return;
+			}
+		}
+		hideDayMsg();
 		if (eventId) {
 			eventId.value = '';
 		}
@@ -151,8 +278,26 @@
 		if (endDate) {
 			endDate.value = date;
 		}
-		if (allday) {
-			allday.checked = true;
+		if (slot) {
+			if (allday) {
+				allday.checked = false;
+			}
+			if (startTime) {
+				startTime.value = fromMinutes(slot[0]);
+			}
+			if (endTime) {
+				endTime.value = fromMinutes(slot[1]);
+			}
+		} else {
+			if (allday) {
+				allday.checked = true;
+			}
+			if (startTime) {
+				startTime.value = '00:00';
+			}
+			if (endTime) {
+				endTime.value = '23:59';
+			}
 		}
 		if (yearly) {
 			yearly.checked = true;
@@ -171,7 +316,7 @@
 		syncCustom();
 		setMode(false);
 		if (popDate) {
-			popDate.textContent = pretty(date);
+			popDate.textContent = usedText ? pretty(date) + '. ' + usedText + ' is already used.' : pretty(date);
 		}
 		openPop();
 	}
@@ -276,7 +421,7 @@
 			if (!date) {
 				return;
 			}
-			openAdd(date);
+			openAdd(date, this);
 		});
 	}
 

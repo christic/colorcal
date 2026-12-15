@@ -112,6 +112,7 @@ $errors = array(
 	'dest' => 'Pick a destination.',
 	'dates' => 'The end is before the start.',
 	'overlap' => 'That overlaps another color. All day can be used once on a day. Times can share a day when they do not overlap.',
+	'full' => 'A day can only have two colors.',
 	'label' => 'Add a color before you add a day.',
 	'area' => 'Type a name for the area.',
 );
@@ -355,7 +356,8 @@ $dows = array('Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat');
 				</div>
 			<?php } ?>
 		</div>
-		<p class="colorcal-note">Click a date to add it. Click a color bar to change it.</p>
+		<p class="colorcal-note">Click a date to add it. Click a color bar to change it. A day can hold two colors.</p>
+		<p class="colorcal-banner colorcal-banner-bad" id="colorcal-daymsg" hidden="hidden"></p>
 	</div>
 
 
@@ -616,4 +618,4 @@ $dows = array('Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat');
 	</p>
 </div>
 <link rel="stylesheet" href="modules/colorcal/assets/css/colorcal.css?v=17">
-<script src="modules/colorcal/assets/js/colorcal.js?v=5"></script>
+<script src="modules/colorcal/assets/js/colorcal.js?v=6"></script>

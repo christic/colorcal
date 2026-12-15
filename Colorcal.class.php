@@ -665,6 +665,9 @@ class Colorcal implements \BMO {
 		if ($this->eventOverlaps($area, $candidate)) {
 			$this->redirect($month, 'overlap');
 		}
+		if ($this->dayTooFull($area, $candidate)) {
+			$this->redirect($month, 'full');
+		}
 		if ($id > 0) {
 			$this->FreePBX->Database->prepare(
 				'UPDATE colorcal_event SET label_id = ?, title = ?, start_at = ?, end_at = ?, allday = ?, yearly = ?, rule = ?, nth = ?, weekday = ? WHERE id = ?'
@@ -724,6 +727,41 @@ class Colorcal implements \BMO {
 			}
 		}
 		return $spans;
+	}
+
+	private function dayTooFull($areaId, array $candidate) {
+		$others = array();
+		foreach ($this->events($areaId) as $other) {
+			if ((int) $candidate['id'] > 0 && (int) $other['id'] === (int) $candidate['id']) {
+				continue;
+			}
+			$others[] = $other;
+		}
+		foreach ($this->coveredDays($candidate) as $iso) {
+			$count = 0;
+			foreach ($others as $other) {
+				if ($this->coversDay($other, $iso)) {
+					$count++;
+				}
+			}
+			if ($count >= 2) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private function coveredDays(array $event) {
+		$days = array();
+		foreach ($this->intervalsInYears($event, $this->spanYears($event)) as $span) {
+			$cursor = clone $span[0];
+			$cursor->setTime(0, 0, 0);
+			while ($cursor < $span[1]) {
+				$days[$cursor->format('Y-m-d')] = true;
+				$cursor->modify('+1 day');
+			}
+		}
+		return array_keys($days);
 	}
 
 	private function spansOverlap(array $left, array $right) {
