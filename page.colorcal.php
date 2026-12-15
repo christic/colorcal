@@ -28,6 +28,17 @@ if (!function_exists('colorcal_h')) {
 			. ' data-weekday="' . (int) (isset($event['weekday']) ? $event['weekday'] : 0) . '"'
 			. ' data-month="' . (int) substr($event['start_at'], 5, 2) . '"';
 	}
+	function colorcal_time_title($event) {
+		if (!empty($event['allday'])) {
+			return '';
+		}
+		$start = new \DateTime($event['start_at']);
+		$end = new \DateTime($event['end_at']);
+		if ($start->format('Y-m-d') === $end->format('Y-m-d')) {
+			return $start->format('g:i A') . ' – ' . $end->format('g:i A');
+		}
+		return $start->format('M j, g:i A') . ' – ' . $end->format('M j, g:i A');
+	}
 	function colorcal_tint($hex) {
 		$hex = ltrim((string) $hex, '#');
 		if (strlen($hex) !== 6 || !ctype_xdigit($hex)) {
@@ -337,8 +348,9 @@ $dows = array('Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat');
 					<?php foreach ($dayEvents as $event) {
 						$chip = $event['title'] !== '' ? $event['title'] : $event['label_name'];
 						$fg = $mod->textOn($event['color']);
+						$hover = colorcal_time_title($event);
 					?>
-						<button type="button" class="colorcal-chip colorcal-edit" style="background:<?php echo colorcal_h($event['color']); ?>;color:<?php echo colorcal_h($fg); ?>"<?php echo colorcal_event_attrs($event, $mod); ?>><?php echo colorcal_h($chip); ?></button>
+						<button type="button" class="colorcal-chip colorcal-edit" style="background:<?php echo colorcal_h($event['color']); ?>;color:<?php echo colorcal_h($fg); ?>"<?php echo $hover !== '' ? ' title="' . colorcal_h($hover) . '"' : ''; ?><?php echo colorcal_event_attrs($event, $mod); ?>><?php echo colorcal_h($chip); ?></button>
 					<?php } ?>
 				</div>
 			<?php } ?>
