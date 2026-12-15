@@ -652,6 +652,19 @@ class Colorcal implements \BMO {
 			}
 		}
 		$id = isset($_POST['id']) ? (int) $_POST['id'] : 0;
+		$candidate = array(
+			'id' => $id,
+			'start_at' => $startAt,
+			'end_at' => $endAt,
+			'allday' => $allday,
+			'yearly' => $yearly,
+			'rule' => $rule,
+			'nth' => $nth,
+			'weekday' => $weekday,
+		);
+		if ($this->eventOverlaps($area, $candidate)) {
+			$this->redirect($month, 'overlap');
+		}
 		if ($id > 0) {
 			$this->FreePBX->Database->prepare(
 				'UPDATE colorcal_event SET label_id = ?, title = ?, start_at = ?, end_at = ?, allday = ?, yearly = ?, rule = ?, nth = ?, weekday = ? WHERE id = ?'
@@ -663,6 +676,65 @@ class Colorcal implements \BMO {
 		}
 		$this->markReload();
 		$this->redirect($month, '');
+	}
+
+	private function eventOverlaps($areaId, array $candidate) {
+		foreach ($this->events($areaId) as $other) {
+			if ((int) $candidate['id'] > 0 && (int) $other['id'] === (int) $candidate['id']) {
+				continue;
+			}
+			$years = array_merge($this->spanYears($candidate), $this->spanYears($other));
+			if ($this->spansOverlap($this->intervalsInYears($candidate, $years), $this->intervalsInYears($other, $years))) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private function spanYears(array $event) {
+		$now = (int) date('Y');
+		if (!empty($event['yearly']) || $this->isNth($event) || $this->isHoliday($event)) {
+			$years = array();
+			for ($year = $now - 1; $year <= $now + 8; $year++) {
+				$years[] = $year;
+			}
+			return $years;
+		}
+		$start = new \DateTime($event['start_at']);
+		$end = new \DateTime($event['end_at']);
+		$years = array((int) $start->format('Y'));
+		$endYear = (int) $end->format('Y');
+		if ($endYear !== $years[0]) {
+			$years[] = $endYear;
+		}
+		return $years;
+	}
+
+	private function intervalsInYears(array $event, array $years) {
+		$spans = array();
+		$seen = array();
+		foreach ($years as $year) {
+			foreach ($this->intervalsForYear($event, (int) $year) as $span) {
+				$key = $span[0]->format('YmdHis') . '-' . $span[1]->format('YmdHis');
+				if (isset($seen[$key])) {
+					continue;
+				}
+				$seen[$key] = true;
+				$spans[] = $span;
+			}
+		}
+		return $spans;
+	}
+
+	private function spansOverlap(array $left, array $right) {
+		foreach ($left as $a) {
+			foreach ($right as $b) {
+				if ($a[0] < $b[1] && $b[0] < $a[1]) {
+					return true;
+				}
+			}
+		}
+		return false;
 	}
 
 	private function writeDialplan(&$ext) {

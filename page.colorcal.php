@@ -100,6 +100,7 @@ $errors = array(
 	'name' => 'Type a name for the color.',
 	'dest' => 'Pick a destination.',
 	'dates' => 'The end is before the start.',
+	'overlap' => 'That overlaps another color. All day can be used once on a day. Times can share a day when they do not overlap.',
 	'label' => 'Add a color before you add a day.',
 	'area' => 'Type a name for the area.',
 );
