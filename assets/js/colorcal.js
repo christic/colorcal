@@ -444,6 +444,9 @@
 	var days = document.querySelectorAll('.colorcal-day');
 	for (var d = 0; d < days.length; d++) {
 		days[d].addEventListener('click', function () {
+			if (this.parentNode && this.parentNode.className.indexOf('colorcal-grid-locked') !== -1) {
+				return;
+			}
 			var date = this.getAttribute('data-date');
 			if (!date) {
 				return;
@@ -473,8 +476,48 @@
 			}
 		});
 	}
+	var namePop = document.getElementById('colorcal-name-pop');
+	var nameOpen = document.getElementById('colorcal-name-open');
+	var nameInput = document.getElementById('rename-area');
+	function openName() {
+		if (!namePop) {
+			return;
+		}
+		namePop.className = namePop.className.replace(' is-open', '') + ' is-open';
+		if (nameInput) {
+			nameInput.focus();
+			nameInput.select();
+		}
+	}
+	function closeName() {
+		if (!namePop) {
+			return;
+		}
+		namePop.className = namePop.className.replace(' is-open', '');
+	}
+	if (nameOpen) {
+		nameOpen.addEventListener('click', openName);
+	}
+	var nameClosers = [document.getElementById('colorcal-name-close'), document.getElementById('colorcal-name-cancel')];
+	for (var n = 0; n < nameClosers.length; n++) {
+		if (nameClosers[n]) {
+			nameClosers[n].addEventListener('click', closeName);
+		}
+	}
+	if (namePop) {
+		namePop.addEventListener('click', function (e) {
+			if (e.target === namePop) {
+				closeName();
+			}
+		});
+	}
+
 	document.addEventListener('keydown', function (e) {
 		if (e.key === 'Escape' || e.keyCode === 27) {
+			if (namePop && namePop.className.indexOf('is-open') !== -1) {
+				closeName();
+				return;
+			}
 			closePop();
 		}
 	});
@@ -488,7 +531,7 @@
 		}
 		var area = monthBar.getAttribute('data-area') || '';
 		var chosen = jumpYear.value + '-' + jumpMonth.value;
-		window.location = 'config.php?display=colorcal&area=' + encodeURIComponent(area) + '&month=' + encodeURIComponent(chosen);
+		window.location = 'config.php?display=colorcal&area=' + encodeURIComponent(area) + '&month=' + encodeURIComponent(chosen) + '#colorcal-calendar';
 	}
 	if (jumpMonth) {
 		jumpMonth.addEventListener('change', goMonth);
@@ -496,4 +539,27 @@
 	if (jumpYear) {
 		jumpYear.addEventListener('change', goMonth);
 	}
+
+	function land() {
+		var ids = { cal: 'colorcal-calendar', colors: 'colorcal-colors', 'default': 'colorcal-default', name: 'colorcal-name' };
+		var hash = window.location.hash ? window.location.hash.replace('#', '') : '';
+		var el = hash ? document.getElementById(hash) : null;
+		if (!el) {
+			var match = window.location.search.match(/[?&]focus=([a-z]+)/);
+			if (match && ids[match[1]]) {
+				el = document.getElementById(ids[match[1]]);
+			}
+		}
+		if (!el) {
+			el = document.querySelector('.colorcal-banner');
+		}
+		if (el && el.scrollIntoView) {
+			el.scrollIntoView(true);
+		}
+	}
+	land();
+	window.addEventListener('load', function () {
+		land();
+		setTimeout(land, 60);
+	});
 })();

@@ -2,13 +2,20 @@
 <module>
 	<rawname>colorcal</rawname>
 	<name>Color Calendar</name>
-	<version>1.0.25</version>
+	<version>1.0.32</version>
 	<publisher>A+ Communications</publisher>
 	<license>GPLv3+</license>
 	<licenselink>https://www.gnu.org/licenses/gpl-3.0.txt</licenselink>
 	<category>Applications</category>
 	<description>Each area has its own calendar. Each color sends the call to its own destination, such as an announcement, an IVR, or a ring group.</description>
 	<changelog>
+		*1.0.32* A clearer thank-you for Dial Plan Vizualizer
+		*1.0.31* Dial Plan Vizualizer note no longer says where it lives
+		*1.0.30* A pencil by the area name opens the rename window
+		*1.0.29* Info tab for Color Calendar and Dial Plan Vizualizer
+		*1.0.28* Credit for Dial Plan Visualizer
+		*1.0.27* The calendar waits for a color, and an overlap names who answers
+		*1.0.26* Colors come first, and saving a day stays on the calendar
 		*1.0.25* Saving the day stays on the screen while a day is saved
 		*1.0.24* A day can hold two colors
 		*1.0.23* Hover an all-day color to see All day

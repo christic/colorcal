@@ -138,7 +138,11 @@ class Colorcal implements \BMO {
 		}
 		if ($action === 'rename-area') {
 			$name = $this->cleanName(isset($_POST['name']) ? $_POST['name'] : '');
-			if ($area > 0 && $name !== '' && $this->area($area)) {
+			if ($name === '') {
+				$this->error = 'area';
+				return;
+			}
+			if ($area > 0 && $this->area($area)) {
 				$this->FreePBX->Database->prepare('UPDATE colorcal_area SET name = ? WHERE id = ?')
 					->execute(array($name, $area));
 				$this->markReload();
@@ -376,6 +380,45 @@ class Colorcal implements \BMO {
 			}
 		}
 		return false;
+	}
+
+	public function dayWinner(array $events, $iso, $areaId = 0) {
+		$day = \DateTime::createFromFormat('Y-m-d H:i:s', $iso . ' 00:00:00');
+		if (!$day) {
+			return null;
+		}
+		$next = clone $day;
+		$next->modify('+1 day');
+		$year = (int) $day->format('Y');
+		$spans = array();
+		foreach ($events as $event) {
+			foreach ($this->intervalsForYear($event, $year) as $span) {
+				$start = $span[0] > $day ? clone $span[0] : clone $day;
+				$end = $span[1] < $next ? clone $span[1] : clone $next;
+				if ($start < $end) {
+					$spans[] = array('event' => $event, 'start' => $start, 'end' => $end);
+				}
+			}
+		}
+		$when = null;
+		$count = count($spans);
+		for ($i = 0; $i < $count; $i++) {
+			for ($j = $i + 1; $j < $count; $j++) {
+				if ((int) $spans[$i]['event']['id'] === (int) $spans[$j]['event']['id']) {
+					continue;
+				}
+				if ($spans[$i]['start'] < $spans[$j]['end'] && $spans[$j]['start'] < $spans[$i]['end']) {
+					$start = $spans[$i]['start'] > $spans[$j]['start'] ? clone $spans[$i]['start'] : clone $spans[$j]['start'];
+					if ($when === null || $start < $when) {
+						$when = $start;
+					}
+				}
+			}
+		}
+		if ($when === null) {
+			return null;
+		}
+		return $this->matchAt($when, $areaId);
 	}
 
 	public function whenText(array $event) {
@@ -1177,6 +1220,29 @@ class Colorcal implements \BMO {
 			$url .= '&saved=' . rawurlencode($saved === '' ? '1' : $saved);
 		} else {
 			$url .= '&err=' . rawurlencode($err);
+		}
+		$action = isset($_POST['action']) ? (string) $_POST['action'] : '';
+		$focus = '';
+		if ($action === 'save-event' || $action === 'delete-event') {
+			$focus = 'cal';
+		} elseif ($action === 'save-label' || $action === 'delete-label') {
+			$focus = 'colors';
+		} elseif ($action === 'save-default') {
+			$focus = 'default';
+		} elseif ($action === 'rename-area') {
+			$focus = 'name';
+		}
+		if ($focus !== '') {
+			$url .= '&focus=' . $focus;
+		}
+		$anchors = array(
+			'cal' => 'colorcal-calendar',
+			'colors' => 'colorcal-colors',
+			'default' => 'colorcal-default',
+			'name' => 'colorcal-name',
+		);
+		if (isset($anchors[$focus])) {
+			$url .= '#' . $anchors[$focus];
 		}
 		header('Location: ' . $url);
 		exit;
