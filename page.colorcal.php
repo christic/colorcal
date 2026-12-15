@@ -548,6 +548,13 @@ $dows = array('Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat');
 		</div>
 	</div>
 
+	<div class="colorcal-pop colorcal-saving" id="colorcal-saving" role="alertdialog" aria-labelledby="colorcal-saving-title">
+		<div class="colorcal-pop-box">
+			<h2 id="colorcal-saving-title">Saving the day</h2>
+			<p class="colorcal-pop-date">This takes a few seconds.</p>
+		</div>
+	</div>
+
 	<?php if ($events) { ?>
 		<div class="colorcal-card">
 			<h2>All days</h2>
@@ -617,5 +624,5 @@ $dows = array('Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat');
 		<?php } ?>
 	</p>
 </div>
-<link rel="stylesheet" href="modules/colorcal/assets/css/colorcal.css?v=17">
-<script src="modules/colorcal/assets/js/colorcal.js?v=6"></script>
+<link rel="stylesheet" href="modules/colorcal/assets/css/colorcal.css?v=18">
+<script src="modules/colorcal/assets/js/colorcal.js?v=7"></script>

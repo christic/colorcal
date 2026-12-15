@@ -305,6 +305,17 @@
 .colorcal-pop.is-open {
 	display: block;
 }
+.colorcal-saving {
+	z-index: 10001;
+}
+.colorcal-saving .colorcal-pop-box {
+	margin-top: 18vh;
+	text-align: center;
+}
+.colorcal-saving h2 {
+	margin: 0;
+	font-size: 18px;
+}
 .colorcal-pop-box {
 	background: #fff;
 	width: 100%;

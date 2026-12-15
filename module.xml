@@ -2,13 +2,14 @@
 <module>
 	<rawname>colorcal</rawname>
 	<name>Color Calendar</name>
-	<version>1.0.24</version>
+	<version>1.0.25</version>
 	<publisher>A+ Communications</publisher>
 	<license>GPLv3+</license>
 	<licenselink>https://www.gnu.org/licenses/gpl-3.0.txt</licenselink>
 	<category>Applications</category>
 	<description>Each area has its own calendar. Each color sends the call to its own destination, such as an announcement, an IVR, or a ring group.</description>
 	<changelog>
+		*1.0.25* Saving the day stays on the screen while a day is saved
 		*1.0.24* A day can hold two colors
 		*1.0.23* Hover an all-day color to see All day
 		*1.0.22* Hover a timed color to see the hours

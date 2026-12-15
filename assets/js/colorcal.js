@@ -394,15 +394,42 @@
 	if (kindSelect) {
 		kindSelect.addEventListener('change', syncCustom);
 	}
+	var savingDay = false;
+	function showSaving() {
+		var saving = document.getElementById('colorcal-saving');
+		if (saving && saving.className.indexOf('is-open') === -1) {
+			saving.className += ' is-open';
+		}
+		if (save) {
+			save.disabled = true;
+		}
+	}
+	function hideSaving() {
+		var saving = document.getElementById('colorcal-saving');
+		if (saving) {
+			saving.className = saving.className.replace(' is-open', '');
+		}
+		if (save) {
+			save.disabled = false;
+		}
+		savingDay = false;
+	}
 	var eventForm = document.getElementById('colorcal-event-form');
 	if (eventForm) {
-		eventForm.addEventListener('submit', function () {
+		eventForm.addEventListener('submit', function (e) {
 			if (custom && custom.checked && startDate && endDate) {
 				endDate.value = startDate.value;
 				endDate.required = false;
 			}
+			if (savingDay) {
+				e.preventDefault();
+				return;
+			}
+			savingDay = true;
+			showSaving();
 		});
 	}
+	window.addEventListener('pageshow', hideSaving);
 
 	var swatches = document.querySelectorAll('.colorcal-swatch');
 	var colorInput = document.getElementById('label-color');
