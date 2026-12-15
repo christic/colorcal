@@ -30,7 +30,7 @@ if (!function_exists('colorcal_h')) {
 	}
 	function colorcal_time_title($event) {
 		if (!empty($event['allday'])) {
-			return '';
+			return 'All day';
 		}
 		$start = new \DateTime($event['start_at']);
 		$end = new \DateTime($event['end_at']);
