@@ -730,4 +730,4 @@ if ($areaId) {
 	</p>
 </div>
 <link rel="stylesheet" href="modules/colorcal/assets/css/colorcal.css?v=24">
-<script src="modules/colorcal/assets/js/colorcal.js?v=14"></script>
+<script src="modules/colorcal/assets/js/colorcal.js?v=15"></script>

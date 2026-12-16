@@ -656,11 +656,11 @@
 		refresh.addEventListener('click', function (e) {
 			e.preventDefault();
 			var url = refresh.getAttribute('href') || '';
-			var hash = window.location.hash || '';
-			if (hash !== '#colorcal-calendar' && hash !== '#colorcal-colors' && hash !== '#colorcal-default' && hash !== '#colorcal-name') {
-				hash = '';
+			var target = url + (url.indexOf('?') === -1 ? '?' : '&') + 'now=' + String(new Date().getTime());
+			if (window.location.hash) {
+				target += '#';
 			}
-			window.location = url + (url.indexOf('?') === -1 ? '?' : '&') + 'now=' + String(new Date().getTime()) + hash;
+			window.location = target;
 		});
 	}
 	land();
