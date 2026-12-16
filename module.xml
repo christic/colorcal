@@ -2,7 +2,7 @@
 <module>
 	<rawname>colorcal</rawname>
 	<name>Color Calendar</name>
-	<version>1.0.42</version>
+	<version>1.0.43</version>
 	<publisher>A+ Communications</publisher>
 	<license>GPLv3+</license>
 	<licenselink>https://www.gnu.org/licenses/gpl-3.0.txt</licenselink>
@@ -10,6 +10,7 @@
 	<description>Each area has its own calendar. Each color sends the call to its own destination, such as an announcement, an IVR, or a ring group.</description>
 	<info>https://github.com/christic/colorcal</info>
 	<changelog>
+		*1.0.43* Holiday days follow the area clock on the page
 		*1.0.42* Show the PBX clock, and point Module Admin help at the project page
 		*1.0.41* Copy days onto another area, and show the local time
 		*1.0.40* The area list shows each time zone

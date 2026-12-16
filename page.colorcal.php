@@ -259,6 +259,7 @@ if ($areaId) {
 		<h2>What's new</h2>
 		<ul>
 			<li>Each area has a time zone. The area list shows the zone and the local time, including the PBX clock.</li>
+			<li>Thanksgiving, Memorial Day, Good Friday, and Easter follow that area's clock.</li>
 			<li>Copy days copies colors and days onto another area. The time zone stays.</li>
 			<li>Deleting a day asks once.</li>
 			<li>Refresh stays at the top.</li>

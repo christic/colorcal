@@ -1053,8 +1053,9 @@ class Colorcal implements \BMO {
 
 	private function coversMoment(\DateTime $moment, array $event) {
 		if ($this->isNth($event) || $this->isHoliday($event)) {
-			foreach ($this->intervalsForYear($event, (int) $moment->format('Y')) as $span) {
-				if ($moment >= $span[0] && $moment < $span[1]) {
+			$wall = new \DateTime($moment->format('Y-m-d H:i:s'));
+			foreach ($this->intervalsForYear($event, (int) $wall->format('Y')) as $span) {
+				if ($wall >= $span[0] && $wall < $span[1]) {
 					return true;
 				}
 			}
