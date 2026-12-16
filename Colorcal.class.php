@@ -883,15 +883,43 @@ class Colorcal implements \BMO {
 			$start = new \DateTime($event['start_at']);
 			$end = new \DateTime($event['end_at']);
 			$seconds = (($end->format('H') * 60) + $end->format('i')) - (($start->format('H') * 60) + $start->format('i'));
+			if ($end->format('Hi') === '2359') {
+				$seconds += 1;
+			}
 			return $seconds > 0 ? $seconds * 60 : 86400;
 		}
 		$start = new \DateTime($event['start_at']);
 		$end = new \DateTime($event['end_at']);
 		$seconds = $end->getTimestamp() - $start->getTimestamp();
+		if (empty($event['allday']) && $end->format('Hi') === '2359') {
+			$seconds += 60;
+		}
 		if ($seconds <= 0 && !empty($event['yearly'])) {
 			$seconds += 365 * 24 * 3600;
 		}
 		return $seconds;
+	}
+
+	private function coverEnd(\DateTime $end) {
+		$close = clone $end;
+		if ($close->format('Hi') === '2359') {
+			$close->modify('+1 minute');
+		}
+		return $close;
+	}
+
+	private function endCompare($endStamp) {
+		if (substr((string) $endStamp, -4) === '2359') {
+			return '<=';
+		}
+		return '<';
+	}
+
+	private function endReached($stamp, $endStamp) {
+		if (substr((string) $endStamp, -4) === '2359') {
+			return $stamp <= $endStamp;
+		}
+		return $stamp < $endStamp;
 	}
 
 	private function matchExpression(array $event) {
@@ -907,21 +935,22 @@ class Colorcal implements \BMO {
 			$stamp = '${COLORCAL_MD}';
 			$a = $start->format('mdHi');
 			$b = $end->format('mdHi');
-			if ($a === $b) {
+			if ($a === $b && substr($b, -4) !== '2359') {
 				return '';
 			}
-			if ($a < $b) {
-				return '$["' . $stamp . '" >= "' . $a . '" & "' . $stamp . '" < "' . $b . '"]';
+			$op = $this->endCompare($b);
+			if ($a < $b || ($a === $b && substr($b, -4) === '2359')) {
+				return '$["' . $stamp . '" >= "' . $a . '" & "' . $stamp . '" ' . $op . ' "' . $b . '"]';
 			}
-			return '$["' . $stamp . '" >= "' . $a . '" | "' . $stamp . '" < "' . $b . '"]';
+			return '$["' . $stamp . '" >= "' . $a . '" | "' . $stamp . '" ' . $op . ' "' . $b . '"]';
 		}
 		$stamp = '${COLORCAL_FULL}';
 		$a = $start->format('YmdHi');
 		$b = $end->format('YmdHi');
-		if ($a >= $b) {
+		if ($a > $b || ($a === $b && substr($b, -4) !== '2359')) {
 			return '';
 		}
-		return '$["' . $stamp . '" >= "' . $a . '" & "' . $stamp . '" < "' . $b . '"]';
+		return '$["' . $stamp . '" >= "' . $a . '" & "' . $stamp . '" ' . $this->endCompare($b) . ' "' . $b . '"]';
 	}
 
 	private function coversMoment(\DateTime $moment, array $event) {
@@ -939,16 +968,17 @@ class Colorcal implements \BMO {
 			$now = $moment->format('mdHi');
 			$a = $start->format('mdHi');
 			$b = $end->format('mdHi');
-			if ($a === $b) {
+			if ($a === $b && substr($b, -4) !== '2359') {
 				return false;
 			}
-			if ($a < $b) {
-				return $now >= $a && $now < $b;
+			if ($a < $b || ($a === $b && substr($b, -4) === '2359')) {
+				return $now >= $a && $this->endReached($now, $b);
 			}
-			return $now >= $a || $now < $b;
+			return $now >= $a || $this->endReached($now, $b);
 		}
 		$key = $moment->format('YmdHi');
-		return $key >= $start->format('YmdHi') && $key < $end->format('YmdHi');
+		$b = $end->format('YmdHi');
+		return $key >= $start->format('YmdHi') && $this->endReached($key, $b);
 	}
 
 	private function intervalsForYear(array $event, $year) {
@@ -961,14 +991,14 @@ class Colorcal implements \BMO {
 		$start = new \DateTime($event['start_at']);
 		$end = new \DateTime($event['end_at']);
 		if (empty($event['yearly'])) {
-			return array(array($start, $end));
+			return array(array($start, $this->coverEnd($end)));
 		}
 		$s = new \DateTime($year . $start->format('-m-d H:i:s'));
-		$e = new \DateTime($year . $end->format('-m-d H:i:s'));
+		$e = $this->coverEnd(new \DateTime($year . $end->format('-m-d H:i:s')));
 		if ($e > $s) {
 			return array(array($s, $e));
 		}
-		$eNext = new \DateTime(($year + 1) . $end->format('-m-d H:i:s'));
+		$eNext = $this->coverEnd(new \DateTime(($year + 1) . $end->format('-m-d H:i:s')));
 		$sPrev = new \DateTime(($year - 1) . $start->format('-m-d H:i:s'));
 		return array(array($s, $eNext), array($sPrev, $e));
 	}
@@ -1033,7 +1063,7 @@ class Colorcal implements \BMO {
 		}
 		$end = new \DateTime($event['end_at']);
 		$open = new \DateTime($day->format('Y-m-d') . ' ' . $start->format('H:i:s'));
-		$close = new \DateTime($day->format('Y-m-d') . ' ' . $end->format('H:i:s'));
+		$close = $this->coverEnd(new \DateTime($day->format('Y-m-d') . ' ' . $end->format('H:i:s')));
 		if ($close <= $open) {
 			return array();
 		}
@@ -1064,10 +1094,10 @@ class Colorcal implements \BMO {
 			$end = new \DateTime($event['end_at']);
 			$fromTime = $start->format('Hi');
 			$toTime = $end->format('Hi');
-			if ($fromTime >= $toTime) {
+			if ($fromTime > $toTime || ($fromTime === $toTime && $toTime !== '2359')) {
 				return '';
 			}
-			$expr .= ' & "${COLORCAL_HM}" >= "' . $fromTime . '" & "${COLORCAL_HM}" < "' . $toTime . '"';
+			$expr .= ' & "${COLORCAL_HM}" >= "' . $fromTime . '" & "${COLORCAL_HM}" ' . $this->endCompare($toTime) . ' "' . $toTime . '"';
 		}
 		return '$[' . $expr . ']';
 	}
@@ -1115,7 +1145,7 @@ class Colorcal implements \BMO {
 		}
 		$end = new \DateTime($event['end_at']);
 		$open = new \DateTime(sprintf('%04d-%02d-%02d %s', $useYear, $month, $dom, $start->format('H:i:s')));
-		$close = new \DateTime(sprintf('%04d-%02d-%02d %s', $useYear, $month, $dom, $end->format('H:i:s')));
+		$close = $this->coverEnd(new \DateTime(sprintf('%04d-%02d-%02d %s', $useYear, $month, $dom, $end->format('H:i:s'))));
 		if ($close <= $open) {
 			return array();
 		}
@@ -1154,11 +1184,11 @@ class Colorcal implements \BMO {
 			$end = new \DateTime($event['end_at']);
 			$from = $start->format('Hi');
 			$to = $end->format('Hi');
-			if ($from >= $to) {
+			if ($from > $to || ($from === $to && $to !== '2359')) {
 				return '';
 			}
 			$parts[] = '"${COLORCAL_HM}" >= "' . $from . '"';
-			$parts[] = '"${COLORCAL_HM}" < "' . $to . '"';
+			$parts[] = '"${COLORCAL_HM}" ' . $this->endCompare($to) . ' "' . $to . '"';
 		}
 		return '$[' . implode(' & ', $parts) . ']';
 	}

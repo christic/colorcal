@@ -2,13 +2,14 @@
 <module>
 	<rawname>colorcal</rawname>
 	<name>Color Calendar</name>
-	<version>1.0.32</version>
+	<version>1.0.33</version>
 	<publisher>A+ Communications</publisher>
 	<license>GPLv3+</license>
 	<licenselink>https://www.gnu.org/licenses/gpl-3.0.txt</licenselink>
 	<category>Applications</category>
 	<description>Each area has its own calendar. Each color sends the call to its own destination, such as an announcement, an IVR, or a ring group.</description>
 	<changelog>
+		*1.0.33* The last minute of a day counts, names stay short, and the page uses the full width
 		*1.0.32* A clearer thank-you for Dial Plan Vizualizer
 		*1.0.31* Dial Plan Vizualizer note no longer says where it lives
 		*1.0.30* A pencil by the area name opens the rename window

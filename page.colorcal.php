@@ -101,6 +101,13 @@ if (!function_exists('colorcal_h')) {
 			echo '<div class="colorcal-banner colorcal-banner-bad">' . colorcal_h($errors[$err]) . '</div>';
 		}
 	}
+	function colorcal_dest($mod, $dest) {
+		$name = $mod->destName($dest);
+		if ($name !== '') {
+			return $name;
+		}
+		return $mod->describeDest($dest);
+	}
 }
 
 $token = '';
@@ -238,7 +245,7 @@ if ($areaId) {
 			<li>Each area has its own calendar. On the inbound route, pick that area under Color Calendar.</li>
 			<li>Add a color and choose where calls to that color go. The calendar stays closed until a color exists.</li>
 			<li>Put the color on the days. A day can hold two colors when the times do not overlap. All day can be used once on a day.</li>
-			<li>A day with no color uses When no color matches. Point that at the time condition you already use for open and closed hours.</li>
+			<li>A day with no color uses When no color matches. Point that at the time condition you already use for open and closed hours. Until that is set, a call on a plain day hangs up.</li>
 			<li>Click Apply Config so the phones use the change.</li>
 			<li>If two colors still cover the same time, the day names the one that answers the call. Hover that line to see the destination.</li>
 		</ul>
@@ -255,7 +262,7 @@ if ($areaId) {
 	<div class="colorcal-card colorcal-info">
 		<h2>Dial Plan Vizualizer</h2>
 		<p>Dial Plan Vizualizer, by Adam Volchko, draws the whole call path in one picture. It is a great module for any phone system.</p>
-		<p>Use version <strong>1.0.35</strong> or newer. An older copy does not show Color Calendar.</p>
+		<p>Version <strong>1.0.35</strong> will show Color Calendar. It is not out yet. An older copy does not show Color Calendar.</p>
 		<p><a href="https://github.com/madgen78/dpviz" target="_blank" rel="noopener noreferrer">github.com/madgen78/dpviz</a></p>
 	</div>
 <?php } elseif (!$area) {
@@ -333,6 +340,7 @@ if ($areaId) {
 		</form>
 	</div>
 <?php } else { ?>
+	<p class="colorcal-crumb"><a href="config.php?display=colorcal">Color Calendar</a> / <?php echo colorcal_h($area['name']); ?></p>
 	<div class="colorcal-head" id="colorcal-name">
 		<div class="colorcal-title">
 			<h1><?php echo colorcal_h($area['name']); ?></h1>
@@ -345,15 +353,14 @@ if ($areaId) {
 	</div>
 	<?php colorcal_notices('name', $focus, $saved, $err, $errors); ?>
 	<p class="colorcal-lead">Each color has one destination. For example, add Christmas in red and New Year in green, then put those colors on the days. Point the inbound route at this area. A day with no color uses the normal hours.</p>
-	<p><a href="config.php?display=colorcal">All areas</a></p>
 
 	<div class="colorcal-now">
 		<?php if ($hit) { ?>
 			<span class="colorcal-mark" style="background:<?php echo colorcal_h($hit['color']); ?>">&nbsp;</span>
-			<span>A call right now goes to <strong><?php echo colorcal_h($hit['label_name']); ?></strong>, <?php echo colorcal_h($mod->describeDest($hit['dest'])); ?>.</span>
+			<span>A call right now goes to <strong><?php echo colorcal_h($hit['label_name']); ?></strong>, <?php echo colorcal_h(colorcal_dest($mod, $hit['dest'])); ?>.</span>
 		<?php } else { ?>
 			<span class="colorcal-mark" style="background:#cccccc">&nbsp;</span>
-			<span>A call right now matches no color<?php echo $defaultDest !== '' ? ', so it goes to ' . colorcal_h($mod->describeDest($defaultDest)) : ''; ?>.</span>
+			<span>A call right now matches no color<?php echo $defaultDest !== '' ? ', so it goes to ' . colorcal_h(colorcal_dest($mod, $defaultDest)) : ''; ?>.</span>
 		<?php } ?>
 	</div>
 
@@ -375,7 +382,7 @@ if ($areaId) {
 						<tr>
 							<td class="colorcal-markcol"><span class="colorcal-mark" style="background:<?php echo colorcal_h($label['color']); ?>">&nbsp;</span></td>
 							<td><?php echo colorcal_h($label['name']); ?></td>
-							<td><?php echo colorcal_h($mod->describeDest($label['dest'])); ?></td>
+							<td><?php echo colorcal_h(colorcal_dest($mod, $label['dest'])); ?></td>
 							<td>
 								<a class="btn btn-default btn-sm" href="config.php?display=colorcal&amp;area=<?php echo (int) $areaId; ?>&amp;month=<?php echo colorcal_h($month); ?>&amp;edit_label=<?php echo (int) $label['id']; ?>#colorcal-colors">Edit</a>
 								<form method="post" action="config.php?display=colorcal" class="colorcal-inline">
@@ -440,7 +447,7 @@ if ($areaId) {
 			<div class="colorcal-actions">
 				<button type="submit" class="btn btn-primary">Save</button>
 			</div>
-			<p class="colorcal-note">Use the time condition you already use for open and closed hours.</p>
+			<p class="colorcal-note">Use the time condition you already use for open and closed hours. Until this is set, a call on a plain day hangs up.</p>
 		</form>
 	</div>
 
@@ -515,7 +522,7 @@ if ($areaId) {
 					<?php } ?>
 					<?php if ($winner) {
 						$winName = $winner['title'] !== '' ? $winner['title'] : $winner['label_name'];
-						$winDest = $mod->describeDest($winner['dest']);
+						$winDest = colorcal_dest($mod, $winner['dest']);
 					?>
 						<p class="colorcal-winner" title="<?php echo colorcal_h($winName . ' answers the call. ' . $winDest); ?>">Answers: <?php echo colorcal_h($winName); ?></p>
 					<?php } ?>
@@ -722,5 +729,5 @@ if ($areaId) {
 		<?php } ?>
 	</p>
 </div>
-<link rel="stylesheet" href="modules/colorcal/assets/css/colorcal.css?v=23">
-<script src="modules/colorcal/assets/js/colorcal.js?v=10"></script>
+<link rel="stylesheet" href="modules/colorcal/assets/css/colorcal.css?v=24">
+<script src="modules/colorcal/assets/js/colorcal.js?v=11"></script>

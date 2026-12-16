@@ -179,6 +179,25 @@
 	function rangesOnDay(chip, date) {
 		var start = chip.getAttribute('data-start') || '';
 		var end = chip.getAttribute('data-end') || '';
+		var yearly = chip.getAttribute('data-yearly') === '1';
+		var rule = chip.getAttribute('data-rule') || 'date';
+		if (yearly && (rule === 'nth' || rule === 'easter' || rule === 'goodfriday')) {
+			start = date;
+			end = date;
+		} else if (yearly && start.length >= 10 && end.length >= 10) {
+			var y = parseInt(date.slice(0, 4), 10);
+			var sm = start.slice(5);
+			var em = end.slice(5);
+			start = date.slice(0, 4) + '-' + sm;
+			end = date.slice(0, 4) + '-' + em;
+			if (end < start) {
+				if (date.slice(5) <= em) {
+					start = (y - 1) + '-' + sm;
+				} else {
+					end = (y + 1) + '-' + em;
+				}
+			}
+		}
 		if (date < start || date > end) {
 			return [];
 		}
@@ -187,6 +206,9 @@
 		}
 		var from = date === start ? clockMinutes(chip.getAttribute('data-start-time')) : 0;
 		var to = date === end ? clockMinutes(chip.getAttribute('data-end-time')) : 1440;
+		if (to === 1439) {
+			to = 1440;
+		}
 		if (to <= from) {
 			return [[0, 1440]];
 		}

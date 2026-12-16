@@ -1,5 +1,10 @@
-.colorcal-app {
-	max-width: 980px;
+.colorcal-crumb {
+	margin: 0 0 8px;
+	color: #555;
+	font-size: 14px;
+}
+.colorcal-crumb a {
+	color: #1a5fb4;
 }
 .colorcal-head {
 	display: flex;
