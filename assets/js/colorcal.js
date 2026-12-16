@@ -1,4 +1,10 @@
 (function () {
+	var app = document.querySelector('.colorcal-app');
+	if (!app || app.getAttribute('data-colorcal-ready') === '1') {
+		return;
+	}
+	app.setAttribute('data-colorcal-ready', '1');
+
 	var forms = document.querySelectorAll('form');
 	for (var f = 0; f < forms.length; f++) {
 		if (!forms[f].querySelector('input[name="token"]') && typeof token !== 'undefined') {
@@ -509,22 +515,25 @@
 	var deleteActions = document.querySelectorAll('input[name="action"][value="delete-event"]');
 	var deleteIndex;
 	for (deleteIndex = 0; deleteIndex < deleteActions.length; deleteIndex++) {
-		var deleteForm = deleteActions[deleteIndex].form;
-		if (!deleteForm) {
-			continue;
-		}
-		deleteForm.addEventListener('submit', function (e) {
-			if (savingDay) {
-				e.preventDefault();
+		(function (form) {
+			if (!form || form.getAttribute('data-colorcal-bound') === '1') {
 				return;
 			}
-			if (!window.confirm('Remove this from the calendar?')) {
+			form.setAttribute('data-colorcal-bound', '1');
+			form.addEventListener('submit', function (e) {
+				if (form.getAttribute('data-colorcal-go') === '1') {
+					return;
+				}
 				e.preventDefault();
-				return;
-			}
-			savingDay = true;
-			showSaving('Removing the day');
-		});
+				if (!window.confirm('Remove this from the calendar?')) {
+					return;
+				}
+				form.setAttribute('data-colorcal-go', '1');
+				savingDay = true;
+				showSaving('Removing the day');
+				form.submit();
+			});
+		})(deleteActions[deleteIndex].form);
 	}
 	window.addEventListener('pageshow', hideSaving);
 
@@ -638,7 +647,7 @@
 	}
 
 	function land() {
-		var ids = { cal: 'colorcal-calendar', colors: 'colorcal-colors', 'default': 'colorcal-default', name: 'colorcal-name' };
+		var ids = { cal: 'colorcal-calendar', colors: 'colorcal-colors', 'default': 'colorcal-default', name: 'colorcal-name', zone: 'colorcal-zone' };
 		var hash = window.location.hash ? window.location.hash.replace('#', '') : '';
 		var el = hash ? document.getElementById(hash) : null;
 		if (!el) {
@@ -650,6 +659,23 @@
 		if (el && el.scrollIntoView) {
 			el.scrollIntoView(true);
 		}
+	}
+	var copyForm = document.getElementById('colorcal-copy-form');
+	if (copyForm) {
+		copyForm.addEventListener('submit', function (e) {
+			var from = document.getElementById('copy-from');
+			var onto = document.getElementById('copy-onto');
+			if (!from || !onto || from.value === onto.value) {
+				e.preventDefault();
+				window.alert('Pick two different areas.');
+				return;
+			}
+			var fromName = from.options[from.selectedIndex].text;
+			var ontoName = onto.options[onto.selectedIndex].text;
+			if (!window.confirm('Replace the colors and days on ' + ontoName + ' with a copy of ' + fromName + '? The time zone stays as it is.')) {
+				e.preventDefault();
+			}
+		});
 	}
 	var refresh = document.getElementById('colorcal-refresh');
 	if (refresh) {

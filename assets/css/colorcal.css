@@ -143,6 +143,7 @@
 	box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25);
 }
 #colorcal-colors,
+#colorcal-zone,
 #colorcal-default,
 #colorcal-calendar,
 #colorcal-name {
@@ -189,7 +190,10 @@
 	vertical-align: middle;
 }
 .colorcal-areas .colorcal-destcol {
-	width: 55%;
+	width: 40%;
+}
+.colorcal-areas .colorcal-zonecol {
+	white-space: nowrap;
 }
 .colorcal-areas .colorcal-go {
 	width: 1%;
@@ -207,6 +211,10 @@
 	width: auto;
 	max-width: none;
 }
+.colorcal-copy .colorcal-custom-row label {
+	display: inline;
+	margin: 0;
+}
 .colorcal-form label {
 	display: block;
 	margin-top: 8px;
@@ -217,6 +225,9 @@
 .colorcal-form input[type="time"],
 .colorcal-form select {
 	max-width: 280px;
+}
+.colorcal-zone select {
+	max-width: 420px;
 }
 .colorcal-colors {
 	display: flex;

@@ -2,13 +2,19 @@
 <module>
 	<rawname>colorcal</rawname>
 	<name>Color Calendar</name>
-	<version>1.0.37</version>
+	<version>1.0.42</version>
 	<publisher>A+ Communications</publisher>
 	<license>GPLv3+</license>
 	<licenselink>https://www.gnu.org/licenses/gpl-3.0.txt</licenselink>
 	<category>Applications</category>
 	<description>Each area has its own calendar. Each color sends the call to its own destination, such as an announcement, an IVR, or a ring group.</description>
+	<info>https://github.com/christic/colorcal</info>
 	<changelog>
+		*1.0.42* Show the PBX clock, and point Module Admin help at the project page
+		*1.0.41* Copy days onto another area, and show the local time
+		*1.0.40* The area list shows each time zone
+		*1.0.39* Deleting a day asks once
+		*1.0.38* Each area can use its own time zone
 		*1.0.37* Refresh stays at the top instead of jumping to the calendar
 		*1.0.36* Refresh updates where a call goes right now, and it stays on the section you are using
 		*1.0.35* Clicking out of a time no longer checks All day

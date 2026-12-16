@@ -75,12 +75,13 @@ class Colorcal implements \BMO {
 		$db->query('DELETE FROM colorcal_label');
 		$db->query('DELETE FROM colorcal_area');
 		if (!empty($backup['areas']) && is_array($backup['areas'])) {
-			$area = $db->prepare('INSERT INTO colorcal_area (id, name, default_dest) VALUES (?, ?, ?)');
+			$area = $db->prepare('INSERT INTO colorcal_area (id, name, default_dest, timezone) VALUES (?, ?, ?, ?)');
 			foreach ($backup['areas'] as $row) {
 				$area->execute(array(
 					(int) $row['id'],
 					$row['name'],
 					isset($row['default_dest']) ? $row['default_dest'] : '',
+					$this->timeZoneOf(array('timezone' => isset($row['timezone']) ? $row['timezone'] : '')),
 				));
 			}
 		}
@@ -148,6 +149,71 @@ class Colorcal implements \BMO {
 				$this->markReload();
 			}
 			$this->redirect($month, '', '1', $area);
+		}
+		if ($action === 'save-timezone') {
+			if ($this->area($area)) {
+				$zone = $this->timeZoneOf(array('timezone' => isset($_POST['timezone']) ? $_POST['timezone'] : ''));
+				$this->FreePBX->Database->prepare('UPDATE colorcal_area SET timezone = ? WHERE id = ?')
+					->execute(array($zone, $area));
+				$this->markReload();
+			}
+			$this->redirect($month, '', '1', $area);
+		}
+		if ($action === 'copy-area') {
+			$from = isset($_POST['from_area']) ? (int) $_POST['from_area'] : 0;
+			$onto = isset($_POST['onto_area']) ? (int) $_POST['onto_area'] : 0;
+			if ($from < 1 || $onto < 1 || $from === $onto || !$this->area($from) || !$this->area($onto)) {
+				$this->error = 'copy';
+				return;
+			}
+			$labels = $this->labels($from);
+			if (!$labels) {
+				$this->error = 'empty';
+				return;
+			}
+			$db = $this->FreePBX->Database;
+			try {
+				$db->beginTransaction();
+				$db->prepare(
+					'DELETE e FROM colorcal_event e INNER JOIN colorcal_label l ON l.id = e.label_id WHERE l.area_id = ?'
+				)->execute(array($onto));
+				$db->prepare('DELETE FROM colorcal_label WHERE area_id = ?')->execute(array($onto));
+				$map = array();
+				$insertLabel = $db->prepare('INSERT INTO colorcal_label (name, color, dest, area_id) VALUES (?, ?, ?, ?)');
+				foreach ($labels as $label) {
+					$insertLabel->execute(array($label['name'], $label['color'], $label['dest'], $onto));
+					$map[(int) $label['id']] = (int) $db->lastInsertId();
+				}
+				$insertEvent = $db->prepare(
+					'INSERT INTO colorcal_event (label_id, title, start_at, end_at, allday, yearly, rule, nth, weekday) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+				);
+				foreach ($this->events($from) as $event) {
+					$old = (int) $event['label_id'];
+					if (!isset($map[$old])) {
+						continue;
+					}
+					$insertEvent->execute(array(
+						$map[$old],
+						isset($event['title']) ? $event['title'] : '',
+						$event['start_at'],
+						$event['end_at'],
+						(int) $event['allday'],
+						(int) $event['yearly'],
+						$this->cleanRule(isset($event['rule']) ? $event['rule'] : 'date'),
+						isset($event['nth']) ? (int) $event['nth'] : 0,
+						isset($event['weekday']) ? (int) $event['weekday'] : 0,
+					));
+				}
+				$db->commit();
+			} catch (\Exception $e) {
+				if (method_exists($db, 'inTransaction') && $db->inTransaction()) {
+					$db->rollBack();
+				}
+				$this->error = 'copy';
+				return;
+			}
+			$this->markReload();
+			$this->redirect($month, '', '1', 0);
 		}
 		if ($action === 'delete-area') {
 			if ($area > 0) {
@@ -225,14 +291,14 @@ class Colorcal implements \BMO {
 
 	public function areas() {
 		try {
-			return $this->rows('SELECT id, name, default_dest FROM colorcal_area ORDER BY id');
+			return $this->rows('SELECT id, name, default_dest, timezone FROM colorcal_area ORDER BY id');
 		} catch (\Exception $e) {
 			return array();
 		}
 	}
 
 	public function area($id) {
-		$rows = $this->rows('SELECT id, name, default_dest FROM colorcal_area WHERE id = ?', array((int) $id));
+		$rows = $this->rows('SELECT id, name, default_dest, timezone FROM colorcal_area WHERE id = ?', array((int) $id));
 		return isset($rows[0]) ? $rows[0] : null;
 	}
 
@@ -285,8 +351,39 @@ class Colorcal implements \BMO {
 		return $this->getSetting('default_dest');
 	}
 
+	public function now($areaId = 0) {
+		$zone = '';
+		if ($areaId) {
+			$area = $this->area($areaId);
+			if ($area) {
+				$zone = $this->timeZoneOf($area);
+			}
+		}
+		if ($zone !== '') {
+			try {
+				return new \DateTime('now', new \DateTimeZone($zone));
+			} catch (\Exception $e) {
+			}
+		}
+		return new \DateTime();
+	}
+
+	public function timeZones() {
+		$groups = array();
+		foreach (\DateTimeZone::listIdentifiers() as $zone) {
+			$parts = explode('/', $zone, 2);
+			$group = count($parts) === 2 ? $parts[0] : 'Other';
+			if (!isset($groups[$group])) {
+				$groups[$group] = array();
+			}
+			$groups[$group][] = $zone;
+		}
+		ksort($groups);
+		return $groups;
+	}
+
 	public function matchNow($areaId = 0) {
-		return $this->matchAt(new \DateTime(), $areaId);
+		return $this->matchAt($this->now($areaId), $areaId);
 	}
 
 	public function matchAt(\DateTime $when, $areaId = 0) {
@@ -834,13 +931,14 @@ class Colorcal implements \BMO {
 	private function writeAreaDialplan(&$ext, array $area) {
 		$context = 'colorcal-' . (int) $area['id'];
 		$ext->add($context, 's', '', new \ext_noop('Color Calendar ' . $this->safeDial($area['name'])));
-		$ext->add($context, 's', '', new \ext_set('COLORCAL_MD', '${STRFTIME(${EPOCH},,%m%d%H%M)}'));
-		$ext->add($context, 's', '', new \ext_set('COLORCAL_FULL', '${STRFTIME(${EPOCH},,%Y%m%d%H%M)}'));
-		$ext->add($context, 's', '', new \ext_set('COLORCAL_Y', '${STRFTIME(${EPOCH},,%Y)}'));
-		$ext->add($context, 's', '', new \ext_set('COLORCAL_M', '${STRFTIME(${EPOCH},,%m)}'));
-		$ext->add($context, 's', '', new \ext_set('COLORCAL_D', '${STRFTIME(${EPOCH},,%d)}'));
-		$ext->add($context, 's', '', new \ext_set('COLORCAL_W', '${STRFTIME(${EPOCH},,%w)}'));
-		$ext->add($context, 's', '', new \ext_set('COLORCAL_HM', '${STRFTIME(${EPOCH},,%H%M)}'));
+		$zone = $this->timeZoneOf($area);
+		$ext->add($context, 's', '', $this->stampSet('COLORCAL_MD', '%m%d%H%M', $zone));
+		$ext->add($context, 's', '', $this->stampSet('COLORCAL_FULL', '%Y%m%d%H%M', $zone));
+		$ext->add($context, 's', '', $this->stampSet('COLORCAL_Y', '%Y', $zone));
+		$ext->add($context, 's', '', $this->stampSet('COLORCAL_M', '%m', $zone));
+		$ext->add($context, 's', '', $this->stampSet('COLORCAL_D', '%d', $zone));
+		$ext->add($context, 's', '', $this->stampSet('COLORCAL_W', '%w', $zone));
+		$ext->add($context, 's', '', $this->stampSet('COLORCAL_HM', '%H%M', $zone));
 		foreach ($this->eventsForDialplan((int) $area['id']) as $event) {
 			$expr = $this->matchExpression($event);
 			$dest = $this->cleanDest($event['dest']);
@@ -1261,6 +1359,8 @@ class Colorcal implements \BMO {
 			$focus = 'default';
 		} elseif ($action === 'rename-area') {
 			$focus = 'name';
+		} elseif ($action === 'save-timezone') {
+			$focus = 'zone';
 		}
 		if ($focus !== '') {
 			$url .= '&focus=' . $focus;
@@ -1270,6 +1370,7 @@ class Colorcal implements \BMO {
 			'colors' => 'colorcal-colors',
 			'default' => 'colorcal-default',
 			'name' => 'colorcal-name',
+			'zone' => 'colorcal-zone',
 		);
 		if (isset($anchors[$focus])) {
 			$url .= '#' . $anchors[$focus];
@@ -1284,8 +1385,12 @@ class Colorcal implements \BMO {
 			id INT NOT NULL AUTO_INCREMENT,
 			name VARCHAR(40) NOT NULL,
 			default_dest VARCHAR(190) NOT NULL DEFAULT \'\',
+			timezone VARCHAR(64) NOT NULL DEFAULT \'\',
 			PRIMARY KEY (id)
 		) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
+		if (!$this->columnExists('colorcal_area', 'timezone')) {
+			$db->query('ALTER TABLE colorcal_area ADD timezone VARCHAR(64) NOT NULL DEFAULT \'\'');
+		}
 		if (!$this->columnExists('colorcal_label', 'area_id')) {
 			$db->query('ALTER TABLE colorcal_label ADD area_id INT NOT NULL DEFAULT 0');
 			$db->query('ALTER TABLE colorcal_label ADD KEY area_id (area_id)');
@@ -1332,6 +1437,26 @@ class Colorcal implements \BMO {
 			}
 		}
 		return false;
+	}
+
+	private function timeZoneOf(array $area) {
+		$zone = isset($area['timezone']) ? trim((string) $area['timezone']) : '';
+		if ($zone === '' || !preg_match('/^[A-Za-z0-9_\/+\-]+$/', $zone)) {
+			return '';
+		}
+		try {
+			new \DateTimeZone($zone);
+		} catch (\Exception $e) {
+			return '';
+		}
+		return $zone;
+	}
+
+	private function stampSet($name, $format, $zone) {
+		if ($zone === '') {
+			return new \ext_set($name, '${STRFTIME(${EPOCH},,' . $format . ')}');
+		}
+		return new \ext_set($name, '${STRFTIME(${EPOCH},' . $zone . ',' . $format . ')}');
 	}
 
 	private function safeDial($text) {

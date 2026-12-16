@@ -138,6 +138,8 @@ $errors = array(
 	'full' => 'A day can only have two colors.',
 	'label' => 'Add a color before you add a day.',
 	'area' => 'Type a name for the area.',
+	'copy' => 'Pick two different areas.',
+	'empty' => 'That area has no colors to copy.',
 );
 $err = isset($_GET['err']) ? (string) $_GET['err'] : '';
 if ($mod->error !== '') {
@@ -206,7 +208,7 @@ if (!empty($mod->sticky['which']) && $mod->sticky['which'] === 'default') {
 	$defaultDest = $mod->sticky['dest'];
 }
 $focus = isset($_GET['focus']) ? (string) $_GET['focus'] : '';
-if (!in_array($focus, array('cal', 'colors', 'default', 'name'), true)) {
+if (!in_array($focus, array('cal', 'colors', 'default', 'name', 'zone'), true)) {
 	$focus = '';
 }
 if ($focus === '' && $err !== '') {
@@ -221,7 +223,8 @@ if ($focus === '' && $err !== '') {
 
 $gridStart = clone $first;
 $gridStart->modify('-' . (int) $first->format('w') . ' days');
-$today = date('Y-m-d');
+$areaNow = ($areaId && $area) ? $mod->now($areaId) : new \DateTime();
+$today = $areaNow->format('Y-m-d');
 $dows = array('Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat');
 $view = (isset($_GET['view']) && $_GET['view'] === 'info') ? 'info' : 'calendar';
 $calendarHref = 'config.php?display=colorcal';
@@ -243,6 +246,8 @@ if ($areaId) {
 		<h2>Color Calendar</h2>
 		<ul>
 			<li>Each area has its own calendar. On the inbound route, pick that area under Color Calendar.</li>
+			<li>Each area can use its own time zone. Leave it on the PBX time when every office is in the same zone. The area list shows the zone and the local time. PBX time shows the phone system's clock.</li>
+			<li>Copy days copies the colors and days from one area onto another. Days already on that area are replaced. The time zone and When no color matches stay as they are.</li>
 			<li>Add a color and choose where calls to that color go. The calendar stays closed until a color exists.</li>
 			<li>Put the color on the days. A day can hold two colors when the times do not overlap. All day can be used once on a day.</li>
 			<li>A day with no color uses When no color matches. Point that at the time condition you already use for open and closed hours. Until that is set, a call on a plain day hangs up.</li>
@@ -253,10 +258,10 @@ if ($areaId) {
 	<div class="colorcal-card colorcal-info">
 		<h2>What's new</h2>
 		<ul>
-			<li>Info is on its own tab.</li>
-			<li>The calendar stays closed until a color exists.</li>
-			<li>Saving a day leaves you on the calendar.</li>
-			<li>Colors are set up before the calendar.</li>
+			<li>Each area has a time zone. The area list shows the zone and the local time, including the PBX clock.</li>
+			<li>Copy days copies colors and days onto another area. The time zone stays.</li>
+			<li>Deleting a day asks once.</li>
+			<li>Refresh stays at the top.</li>
 		</ul>
 	</div>
 	<div class="colorcal-card colorcal-info">
@@ -293,6 +298,7 @@ if ($areaId) {
 						<th>Area</th>
 						<th>Right now</th>
 						<th class="colorcal-destcol">Destination</th>
+						<th>Time zone</th>
 						<th class="colorcal-go"></th>
 					</tr>
 				</thead>
@@ -313,6 +319,14 @@ if ($areaId) {
 								<?php } ?>
 							</td>
 							<td class="colorcal-destcol"><?php echo $destLabel !== '' ? colorcal_h($destLabel) : ($liveDest !== '' ? 'Not found' : 'Not set'); ?></td>
+							<td class="colorcal-zonecol"><?php
+								$zoneClock = $mod->now((int) $row['id'])->format('g:i A');
+								if (!empty($row['timezone'])) {
+									echo colorcal_h($row['timezone'] . ' · ' . $zoneClock);
+								} else {
+									echo colorcal_h('PBX time · ' . $zoneClock);
+								}
+							?></td>
 							<td class="colorcal-go">
 								<a class="btn btn-default btn-sm" href="config.php?display=colorcal&amp;area=<?php echo (int) $row['id']; ?>">Open</a>
 								<form method="post" action="config.php?display=colorcal" class="colorcal-inline">
@@ -327,6 +341,42 @@ if ($areaId) {
 					<?php } ?>
 				</tbody>
 			</table>
+		<?php } ?>
+		<?php if (count($list) > 1) { ?>
+			<h2>Copy days</h2>
+			<form method="post" action="config.php?display=colorcal" class="colorcal-form colorcal-copy" id="colorcal-copy-form">
+				<?php echo $tokenField; ?>
+				<input type="hidden" name="display" value="colorcal">
+				<input type="hidden" name="action" value="copy-area">
+				<p class="colorcal-note">Copies the colors and days from one area onto another. Days already on that area are replaced. The time zone and When no color matches stay as they are.</p>
+				<div class="colorcal-custom-row">
+					<label for="copy-from">From</label>
+					<select class="form-control" id="copy-from" name="from_area">
+						<?php
+						$copyIndex = 0;
+						foreach ($list as $copyRow) {
+						?>
+							<option value="<?php echo (int) $copyRow['id']; ?>"<?php echo $copyIndex === 0 ? ' selected="selected"' : ''; ?>><?php echo colorcal_h($copyRow['name']); ?></option>
+						<?php
+							$copyIndex++;
+						}
+						?>
+					</select>
+					<label for="copy-onto">onto</label>
+					<select class="form-control" id="copy-onto" name="onto_area">
+						<?php
+						$copyIndex = 0;
+						foreach ($list as $copyRow) {
+						?>
+							<option value="<?php echo (int) $copyRow['id']; ?>"<?php echo $copyIndex === 1 ? ' selected="selected"' : ''; ?>><?php echo colorcal_h($copyRow['name']); ?></option>
+						<?php
+							$copyIndex++;
+						}
+						?>
+					</select>
+					<button type="submit" class="btn btn-default">Copy days</button>
+				</div>
+			</form>
 		<?php } ?>
 		<form method="post" action="config.php?display=colorcal" class="colorcal-form">
 			<?php echo $tokenField; ?>
@@ -354,13 +404,43 @@ if ($areaId) {
 	<?php colorcal_notices('name', $focus, $saved, $err, $errors); ?>
 	<p class="colorcal-lead">Each color has one destination. For example, add Christmas in red and New Year in green, then put those colors on the days. Point the inbound route at this area. A day with no color uses the normal hours.</p>
 
+	<div class="colorcal-card" id="colorcal-zone">
+		<?php colorcal_notices('zone', $focus, $saved, $err, $errors); ?>
+		<h2>Time zone</h2>
+		<form method="post" action="config.php?display=colorcal" class="colorcal-form colorcal-zone">
+			<?php echo $tokenField; ?>
+			<input type="hidden" name="display" value="colorcal">
+			<input type="hidden" name="area" value="<?php echo (int) $areaId; ?>">
+			<input type="hidden" name="action" value="save-timezone">
+			<input type="hidden" name="month" value="<?php echo colorcal_h($month); ?>">
+			<label for="area-timezone">Time zone</label>
+			<select class="form-control" id="area-timezone" name="timezone">
+				<option value=""<?php echo empty($area['timezone']) ? ' selected="selected"' : ''; ?>>Use the PBX time</option>
+				<?php
+				$areaZone = isset($area['timezone']) ? $area['timezone'] : '';
+				foreach ($mod->timeZones() as $group => $zones) {
+				?>
+					<optgroup label="<?php echo colorcal_h($group); ?>">
+						<?php foreach ($zones as $zone) { ?>
+							<option value="<?php echo colorcal_h($zone); ?>"<?php echo $zone === $areaZone ? ' selected="selected"' : ''; ?>><?php echo colorcal_h($zone); ?></option>
+						<?php } ?>
+					</optgroup>
+				<?php } ?>
+			</select>
+			<div class="colorcal-actions">
+				<button type="submit" class="btn btn-primary">Save</button>
+			</div>
+			<p class="colorcal-note">Times on this area follow this zone. Use the PBX time when every office is in the same zone.</p>
+		</form>
+	</div>
+
 	<div class="colorcal-now">
 		<?php if ($hit) { ?>
 			<span class="colorcal-mark" style="background:<?php echo colorcal_h($hit['color']); ?>">&nbsp;</span>
-			<span>A call right now goes to <strong><?php echo colorcal_h($hit['label_name']); ?></strong>, <?php echo colorcal_h(colorcal_dest($mod, $hit['dest'])); ?>.</span>
+			<span>A call right now goes to <strong><?php echo colorcal_h($hit['label_name']); ?></strong>, <?php echo colorcal_h(colorcal_dest($mod, $hit['dest'])); ?>.<?php echo $areaZone !== '' ? ' The clock is ' . colorcal_h($areaZone) . '.' : ''; ?></span>
 		<?php } else { ?>
 			<span class="colorcal-mark" style="background:#cccccc">&nbsp;</span>
-			<span>A call right now matches no color<?php echo $defaultDest !== '' ? ', so it goes to ' . colorcal_h(colorcal_dest($mod, $defaultDest)) : ''; ?>.</span>
+			<span>A call right now matches no color<?php echo $defaultDest !== '' ? ', so it goes to ' . colorcal_h(colorcal_dest($mod, $defaultDest)) : ''; ?>.<?php echo $areaZone !== '' ? ' The clock is ' . colorcal_h($areaZone) . '.' : ''; ?></span>
 		<?php } ?>
 	</div>
 
@@ -468,14 +548,14 @@ if ($areaId) {
 				<select class="form-control" id="colorcal-jump-year">
 					<?php
 					$viewYear = (int) $first->format('Y');
-					$yearFrom = min((int) date('Y') - 1, $viewYear);
-					$yearTo = max((int) date('Y') + 6, $viewYear);
+					$yearFrom = min((int) $areaNow->format('Y') - 1, $viewYear);
+					$yearTo = max((int) $areaNow->format('Y') + 6, $viewYear);
 					for ($y = $yearFrom; $y <= $yearTo; $y++) {
 					?>
 						<option value="<?php echo (int) $y; ?>"<?php echo $y === $viewYear ? ' selected="selected"' : ''; ?>><?php echo (int) $y; ?></option>
 					<?php } ?>
 				</select>
-				<a class="btn btn-default" href="config.php?display=colorcal&amp;area=<?php echo (int) $areaId; ?>&amp;month=<?php echo colorcal_h(date('Y-m')); ?>#colorcal-calendar">Today</a>
+				<a class="btn btn-default" href="config.php?display=colorcal&amp;area=<?php echo (int) $areaId; ?>&amp;month=<?php echo colorcal_h($areaNow->format('Y-m')); ?>#colorcal-calendar">Today</a>
 			</div>
 			<a class="btn btn-default" href="config.php?display=colorcal&amp;area=<?php echo (int) $areaId; ?>&amp;month=<?php echo colorcal_h($next->format('Y-m')); ?>#colorcal-calendar">&rarr;</a>
 		</div>
@@ -729,5 +809,5 @@ if ($areaId) {
 		<?php } ?>
 	</p>
 </div>
-<link rel="stylesheet" href="modules/colorcal/assets/css/colorcal.css?v=24">
-<script src="modules/colorcal/assets/js/colorcal.js?v=15"></script>
+<link rel="stylesheet" href="modules/colorcal/assets/css/colorcal.css?v=27">
+<script src="modules/colorcal/assets/js/colorcal.js?v=18"></script>
