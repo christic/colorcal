@@ -647,12 +647,21 @@
 				el = document.getElementById(ids[match[1]]);
 			}
 		}
-		if (!el) {
-			el = document.querySelector('.colorcal-banner');
-		}
 		if (el && el.scrollIntoView) {
 			el.scrollIntoView(true);
 		}
+	}
+	var refresh = document.getElementById('colorcal-refresh');
+	if (refresh) {
+		refresh.addEventListener('click', function (e) {
+			e.preventDefault();
+			var url = refresh.getAttribute('href') || '';
+			var hash = window.location.hash || '';
+			if (hash !== '#colorcal-calendar' && hash !== '#colorcal-colors' && hash !== '#colorcal-default' && hash !== '#colorcal-name') {
+				hash = '';
+			}
+			window.location = url + (url.indexOf('?') === -1 ? '?' : '&') + 'now=' + String(new Date().getTime()) + hash;
+		});
 	}
 	land();
 	window.addEventListener('load', function () {
