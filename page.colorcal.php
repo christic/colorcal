@@ -647,7 +647,7 @@ if ($areaId) {
 					<input type="hidden" name="action" value="delete-event">
 					<input type="hidden" name="month" value="<?php echo colorcal_h($month); ?>">
 					<input type="hidden" name="id" id="event-delete-id" value="<?php echo (int) $eventId; ?>">
-					<button type="submit" class="btn btn-default" onclick="return confirm('Remove this from the calendar?');">Delete</button>
+					<button type="submit" class="btn btn-default">Delete</button>
 				</form>
 			<?php } ?>
 		</div>
@@ -692,7 +692,7 @@ if ($areaId) {
 									<input type="hidden" name="action" value="delete-event">
 									<input type="hidden" name="month" value="<?php echo colorcal_h($month); ?>">
 									<input type="hidden" name="id" value="<?php echo (int) $event['id']; ?>">
-									<button type="submit" class="btn btn-default btn-sm" onclick="return confirm('Remove this from the calendar?');">Delete</button>
+									<button type="submit" class="btn btn-default btn-sm">Delete</button>
 								</form>
 							</td>
 						</tr>
@@ -730,4 +730,4 @@ if ($areaId) {
 	</p>
 </div>
 <link rel="stylesheet" href="modules/colorcal/assets/css/colorcal.css?v=24">
-<script src="modules/colorcal/assets/js/colorcal.js?v=11"></script>
+<script src="modules/colorcal/assets/js/colorcal.js?v=13"></script>

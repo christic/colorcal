@@ -37,6 +37,40 @@
 	var save = document.getElementById('colorcal-save');
 	var months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
+	function clickHitsBox(target, box) {
+		var node = target;
+		while (node) {
+			if (node === box) {
+				return true;
+			}
+			if (node.tagName === 'LABEL' && node.contains && box && node.contains(box)) {
+				return true;
+			}
+			node = node.parentNode;
+		}
+		return false;
+	}
+	function shieldTimeClick(input) {
+		if (!input) {
+			return;
+		}
+		input.addEventListener('blur', function () {
+			var block = function (e) {
+				if (clickHitsBox(e.target, allday) || clickHitsBox(e.target, yearly)) {
+					e.preventDefault();
+					e.stopPropagation();
+				}
+				document.removeEventListener('click', block, true);
+			};
+			document.addEventListener('click', block, true);
+			setTimeout(function () {
+				document.removeEventListener('click', block, true);
+			}, 400);
+		});
+	}
+	shieldTimeClick(startTime);
+	shieldTimeClick(endTime);
+
 	function syncAllDay() {
 		if (!allday || !times) {
 			return;
@@ -417,23 +451,44 @@
 		kindSelect.addEventListener('change', syncCustom);
 	}
 	var savingDay = false;
-	function showSaving() {
+	function deleteButtons(disabled) {
+		var actions = document.querySelectorAll('input[name="action"][value="delete-event"]');
+		var i;
+		for (i = 0; i < actions.length; i++) {
+			var form = actions[i].form;
+			var button = form ? form.querySelector('button') : null;
+			if (button) {
+				button.disabled = disabled;
+			}
+		}
+	}
+	function showSaving(title) {
 		var saving = document.getElementById('colorcal-saving');
+		var heading = document.getElementById('colorcal-saving-title');
+		if (heading) {
+			heading.textContent = title || 'Saving the day';
+		}
 		if (saving && saving.className.indexOf('is-open') === -1) {
 			saving.className += ' is-open';
 		}
 		if (save) {
 			save.disabled = true;
 		}
+		deleteButtons(true);
 	}
 	function hideSaving() {
 		var saving = document.getElementById('colorcal-saving');
+		var heading = document.getElementById('colorcal-saving-title');
+		if (heading) {
+			heading.textContent = 'Saving the day';
+		}
 		if (saving) {
 			saving.className = saving.className.replace(' is-open', '');
 		}
 		if (save) {
 			save.disabled = false;
 		}
+		deleteButtons(false);
 		savingDay = false;
 	}
 	var eventForm = document.getElementById('colorcal-event-form');
@@ -448,7 +503,27 @@
 				return;
 			}
 			savingDay = true;
-			showSaving();
+			showSaving('Saving the day');
+		});
+	}
+	var deleteActions = document.querySelectorAll('input[name="action"][value="delete-event"]');
+	var deleteIndex;
+	for (deleteIndex = 0; deleteIndex < deleteActions.length; deleteIndex++) {
+		var deleteForm = deleteActions[deleteIndex].form;
+		if (!deleteForm) {
+			continue;
+		}
+		deleteForm.addEventListener('submit', function (e) {
+			if (savingDay) {
+				e.preventDefault();
+				return;
+			}
+			if (!window.confirm('Remove this from the calendar?')) {
+				e.preventDefault();
+				return;
+			}
+			savingDay = true;
+			showSaving('Removing the day');
 		});
 	}
 	window.addEventListener('pageshow', hideSaving);
